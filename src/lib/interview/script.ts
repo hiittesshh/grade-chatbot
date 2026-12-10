@@ -41,10 +41,10 @@ export const TOPICS: readonly Topic[] = [
     key: "warmup",
     title: "Background",
     maxReplies: 2,
-    goal: "Know roughly what they do now, so the chat feels personal. Nothing here is scored.",
-    opener: "To kick things off, what are you working on these days?",
-    enoughWhen: "They've said what they do. One line is enough.",
-    followUps: ["Only if the answer was a single vague word: \"Nice, what does that look like day to day?\""],
+    goal: "Know whether they're working somewhere right now or serving a notice period, so the chat feels personal. Nothing here is scored.",
+    opener: "To kick things off, are you currently working somewhere, or are you on your notice period?",
+    enoughWhen: "They've said whether they're working, on notice, or between jobs. One line is enough.",
+    followUps: ["Only if they said they're working but gave no hint of the role: \"Nice! What's your role there?\""],
   },
   {
     key: "finance",
@@ -69,7 +69,7 @@ export const TOPICS: readonly Topic[] = [
     maxReplies: 2,
     goal:
       "See whether AI is a real part of how they make things: which tools, what steps, how they'd actually get it done tonight. A link to something similar they've made is a strong bonus.",
-    opener: "Okay, switching to AI. If I asked you to make a 30-second ad for Grade by tonight, with zero budget and no camera, how would you do it?",
+    opener: "Okay, switching to AI. If I asked you to make a 30-second ad for an investing company, let's say Groww, by tonight, with zero budget and no camera, how would you do it?",
     enoughWhen: "They've described how they'd make it. Then ask for a link once, unless they already shared one.",
     followUps: ["\"Got a link to something you've made like that?\" (skip it if they already shared one or said they haven't made anything like it)"],
   },
@@ -80,7 +80,7 @@ export const TOPICS: readonly Topic[] = [
     goal:
       "See how they read people and handle a public objection: do they understand why people trust property and gold, and can they answer someone famous without sounding defensive or salesy? Creative, unconventional responses are welcome.",
     opener:
-      "Last big one! Say a big celebrity, or someone with a lot of money, says: \"Traditional investment is better, like property and gold. Don't switch to stocks, all these are just marketing gimmicks.\" How would you tackle this?",
+      "Last big one! Say a big celebrity says: \"Traditional investment is better, like property and gold. Don't switch to stocks, all these are just marketing gimmicks.\" How would you tackle this?",
     enoughWhen: "They've said how they'd respond. Any real answer is enough.",
     followUps: ["Only if the answer is a single vague line: \"Ha, fair! What would you actually say or post?\""],
   },

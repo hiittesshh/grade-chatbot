@@ -15,7 +15,9 @@ let cached: AiClient | null = null;
 
 export function ai(): AiClient {
   if (cached) return cached;
-  const choice = process.env.AI_PROVIDER || (process.env.ANTHROPIC_API_KEY ? "anthropic" : "claude-cli");
+  // In production the Claude API is the only real choice: a server has no signed-in CLI.
+  const fallback = process.env.ANTHROPIC_API_KEY || process.env.NODE_ENV === "production" ? "anthropic" : "claude-cli";
+  const choice = process.env.AI_PROVIDER || fallback;
   cached = choice === "anthropic" ? anthropicClient() : choice === "fake" ? fakeClient() : claudeCliClient();
   return cached;
 }

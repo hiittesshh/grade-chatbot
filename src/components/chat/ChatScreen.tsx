@@ -275,7 +275,7 @@ export function ChatScreen({ id }: { id: string }) {
                 ))}
               </div>
             )}
-            <section className="stage" aria-label="Current question">
+            <section className="stage" aria-label="Current question" data-ended={ended || undefined}>
               <div className="stage__inner">
                 {thread.length > 0 && (
                   <button type="button" className="earlier" onClick={showEarlier}>

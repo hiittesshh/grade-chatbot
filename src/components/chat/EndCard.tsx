@@ -26,7 +26,7 @@ function Stop() {
 export function EndCard({ reason, firstName }: { reason: EndedReason; firstName: string }) {
   const variant = reason ?? "completed";
   const head = HEAD[variant];
-  const name = firstName ? `, ${firstName}` : "";
+  const name = firstName ? `, ${firstName.charAt(0).toUpperCase()}${firstName.slice(1)}` : "";
   return (
     <section className="endcard arrive" data-endcard={variant} aria-labelledby="end-h">
       <span className="endcard__icon" aria-hidden>

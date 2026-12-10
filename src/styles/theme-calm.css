@@ -231,6 +231,8 @@
   .calm .question { margin: 0; max-width: 30ch; font-family: var(--font-display); font-size: clamp(1.625rem, 1.15rem + 1.6vw, 2.375rem); font-weight: 500; line-height: 1.22; letter-spacing: -0.022em; color: var(--color-ink); white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
   /* Long messages (an answer about Grade, a goodbye) step down so they still read calmly. */
   .calm .question[data-long] { max-width: 40ch; font-size: clamp(1.25rem, 1.05rem + 0.7vw, 1.5rem); line-height: 1.4; letter-spacing: -0.012em; }
+  /* Once the chat ends, the goodbye reads as a note and the end card's title leads. */
+  .calm .stage[data-ended] .question { max-width: 52ch; font-family: var(--font-body); font-size: 1.125rem; font-weight: 400; line-height: 1.6; letter-spacing: 0; color: var(--color-ink-2); }
   .calm .question--in { animation: calm-rise 480ms var(--ease-calm) both; }
   .calm .question--typing { display: flex; align-items: center; gap: 0.55rem; height: 2.9rem; }
   .calm .question--typing .typing-dot { display: block; width: 11px; height: 11px; border-radius: 50%; background: var(--color-accent); }
@@ -303,10 +305,10 @@
   @media (hover: hover) { .calm .jump:hover { background: var(--color-accent); } }
 
   /* End of chat: it takes the stage, under Grade's last words. */
-  .calm .endcard { margin-top: 2rem; padding-top: 1.75rem; border-top: 1px solid var(--color-rule); }
+  .calm .endcard { margin-top: 1.75rem; padding-top: 1.75rem; border-top: 1px solid var(--color-rule); }
   .calm .endcard__icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-accent); color: #fff; box-shadow: 0 0 0 6px var(--color-accent-soft); animation: calm-pop 420ms var(--ease-calm) 120ms both; }
   .calm .endcard[data-endcard="tab_switching"] .endcard__icon, .calm .endcard[data-endcard="left_early"] .endcard__icon, .calm .endcard[data-endcard="message_limit"] .endcard__icon { background: var(--color-ink-2); box-shadow: 0 0 0 6px var(--color-paper-3); }
-  .calm .endcard__title { margin: 1.1rem 0 0; font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.25rem); }
+  .calm .endcard__title { margin: 1.1rem 0 0; font-size: clamp(2rem, 1.4rem + 1.8vw, 2.75rem); line-height: 1.1; }
   .calm .endcard__lede { margin: 0.5rem 0 0; max-width: 44ch; color: var(--color-ink-2); }
   .calm .endcard__body { margin-top: 1.5rem; }
   .calm .endcard__h { margin: 0 0 0.6rem; }

@@ -8,6 +8,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Lets testers on the office network open the dev server by IP (dev only; no effect in production).
+  allowedDevOrigins: ["192.168.1.4", "192.168.1.*"],
   turbopack: {
     rules: {
       "*.css": {

@@ -145,7 +145,7 @@ describe("interview engine", () => {
   it("runs the three set questions in order: finance, AI, objection", () => {
     expect(TOPICS.map((t) => t.key)).toEqual(["warmup", "finance", "ai", "objection", "wrapup"]);
     expect(TOPICS[1].followUps.join(" ")).toMatch(/FD is 'totally safe'/);
-    expect(TOPICS[2].opener).toMatch(/30-second ad for Grade by tonight/);
+    expect(TOPICS[2].opener).toMatch(/30-second ad for an investing company, let's say Groww, by tonight/);
     expect(TOPICS[3].opener).toMatch(/property and gold/);
   });
 });

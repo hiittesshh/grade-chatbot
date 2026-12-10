@@ -23,7 +23,7 @@ export const CRITERIA = [
     label: "AI-native capability",
     short: "AI",
     weight: 0.25,
-    sources: "The AI topic: how they'd make a 30-second Grade ad tonight with no budget and no camera (tools, steps), and any link to similar work",
+    sources: "The AI topic: how they'd make a 30-second ad for an investing company (Groww) tonight with no budget and no camera (tools, steps), and any link to similar work",
     anchors: {
       1: "No real plan, or no AI in it (“I'd hire someone”, “use Canva templates”)",
       2: "Names a tool or two (“use ChatGPT and some AI video app”) without a workable flow",

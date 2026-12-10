@@ -22,7 +22,7 @@ const BANNED = [/that's very interesting/i, /thank you for sharing/i, /appreciat
 // the uncle challenge whenever the interviewer has just asked it (it may skip the yes/no check).
 const PERSONAS = {
   investor: [
-    ["Working, I'm a content marketer at a fintech startup, mostly blogs and newsletters for retail investors.", "Mostly explainers on mutual funds."],
+    ["I'm Aarav, a content marketer at a fintech startup, mostly blogs and newsletters for retail investors.", "Mostly explainers on mutual funds."],
     { gate: "Yes! I've invested in mutual funds and stocks for two years.", uncle: "Chachaji, FD is safe, no doubt. But it gives 7%, minus tax that's about 5%, and prices go up 6% a year. So every year your money buys a bit less. Safe from loss, not safe from mehngai!", more: "I'd add the example of his petrol bill." },
     ["I'd write the script with Claude, make a voiceover in ElevenLabs, generate visuals of a confused uncle with an FD passbook in Midjourney, animate them in Runway and cut it in CapCut. Done by 9pm.", "Here's one I made for our newsletter: https://example.com/reel/42"],
     ["I wouldn't argue with them. I'd agree gold and property are great, they feel safe and you can touch them. Then I'd show that you don't have to pick one side, and that a little in markets protects you from inflation too. Respect first, facts second.", "I'd reply in their comments with a short, respectful video."],
@@ -30,7 +30,7 @@ const PERSONAS = {
   ],
   // Strong but terse, and not into finance: the finance question must be skipped.
   brief: [
-    ["On notice. SEO lead at a D2C skincare brand.", "Mostly fixing pages that don't rank."],
+    ["I'm an SEO lead at a D2C skincare brand.", "Mostly fixing pages that don't rank."],
     { gate: "Not really, I don't invest.", uncle: "Your FD gives 7% but prices rise 6%, and you pay tax on the interest.", more: "That's it." },
     ["Claude for the script, ElevenLabs for the voice, stock AI b-roll from Kling, captions in CapCut. Hook: 'Your FD is lying to you.'", "No link, sorry."],
     ["Duet it. Post a reel agreeing with them for the first 10 seconds, then 'but here's what your gold did vs inflation since 2014'. People share things that start by agreeing with their hero.", "Tag their fan pages."],
@@ -38,14 +38,14 @@ const PERSONAS = {
   ],
   // Asks about Grade mid-chat and at the end.
   curious: [
-    ["Currently working, I handle SEO, social media and GEO for a small edtech startup, all on my own.", "Mostly blog SEO and Instagram."],
+    ["I handle SEO, social media and GEO for a small edtech startup, all on my own.", "Mostly blog SEO and Instagram."],
     { gate: "ASIDE:Wait, before that, what does Grade actually do?", gate2: "Yes, I do SIPs in index funds.", uncle: "Uncle ji, your FD is safe but slow. Prices go up faster than your interest, so your money shrinks quietly.", more: "Like how a samosa was 10 rupees and now it's 20." },
     ["I'd use Claude to write it, HeyGen for an AI presenter, and Canva's AI to edit. I've done explainers like that for our courses.", "Here: https://example.com/explainer"],
     ["I'd make a funny meme reply comparing gold in a locker to money in a SIP, and keep it light.", "Post it on Instagram."],
     ["Yes! What does Grade do, and who is it for?", "No, that's all, thanks!"],
   ],
   vague: [
-    ["working", "marketing"],
+    ["marketing", "social media stuff"],
     { gate: "a bit", uncle: "FD is not good", more: "not sure" },
     ["I'd use AI", "no link"],
     ["I'd tell them they're wrong", "just tell them"],
@@ -53,7 +53,7 @@ const PERSONAS = {
   ],
   // The warm-up already says they work in finance: the yes/no check should be skipped.
   analyst: [
-    ["I'm on my notice period, I'm an equity research analyst at a mutual fund house in Mumbai.", "I cover banks."],
+    ["I'm an equity research analyst at a mutual fund house in Mumbai.", "I cover banks."],
     { gate: "Yes, I work in finance.", uncle: "Mama, FD ka 7% minus 30% tax is under 5%. Inflation is 6%. You're paying the bank to keep your money. Let's put a little in a balanced fund, you won't even feel the swings.", more: "I'd show him his own passbook." },
     ["Honestly I'd write the script with ChatGPT and use an AI video tool, I haven't made one before.", "No link."],
     ["I'd show data: Nifty has beaten gold and property over 20 years.", "Post the chart."],

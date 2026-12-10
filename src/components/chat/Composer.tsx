@@ -4,7 +4,7 @@ import { useLayoutEffect, type FormEvent, type KeyboardEvent, type RefObject } f
 import { MAX_MESSAGE_CHARS } from "@/lib/validation";
 import { Spinner } from "@/components/ui";
 
-const MAX_HEIGHT = 160; // px, about five lines; beyond this the box scrolls
+const MAX_HEIGHT = 240; // px, about seven lines; beyond this the box scrolls
 
 type Props = {
   value: string;
@@ -55,42 +55,39 @@ export function Composer({ value, onChange, onSend, busy, pasteNote, onBlockPast
             Pasting is turned off. Please type your answer in your own words.
           </p>
         )}
-        <div className="composer__row">
-          <label htmlFor="reply" className="sr-only">
-            Your reply
-          </label>
-          <textarea
-            id="reply"
-            ref={inputRef}
-            rows={1}
-            value={value}
-            maxLength={MAX_MESSAGE_CHARS}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            onPaste={onBlockPaste}
-            onDrop={onBlockPaste}
-            placeholder={busy ? "Grade is replying…" : "Type your reply"}
-            autoComplete="off"
-            spellCheck
-            className="field composer__input"
-          />
-          <button type="submit" disabled={busy || empty} aria-label="Send" aria-busy={busy || undefined} data-state={state} className="btn btn--primary composer__send">
-            {busy ? (
-              <Spinner />
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-                <path d="M9 14.5V3.5M4 8.5l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
-              </svg>
-            )}
-          </button>
-        </div>
+        <label htmlFor="reply" className="sr-only">
+          Your answer
+        </label>
+        <textarea
+          id="reply"
+          ref={inputRef}
+          rows={1}
+          value={value}
+          maxLength={MAX_MESSAGE_CHARS}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          onPaste={onBlockPaste}
+          onDrop={onBlockPaste}
+          placeholder={busy ? "Grade is replying…" : "Type your answer"}
+          autoComplete="off"
+          spellCheck
+          className="composer__input"
+        />
         <div className="composer__meta">
-          <span className="composer__hint">Enter to send, Shift and Enter for a new line</span>
+          <span className="composer__hint">Press Enter to send, Shift + Enter for a new line</span>
           {nearLimit && (
             <span className="composer__count" data-at-limit={atLimit || undefined} role="status">
               {value.length} / {MAX_MESSAGE_CHARS}
             </span>
           )}
+          <button type="submit" disabled={busy || empty} aria-label="Send" aria-busy={busy || undefined} data-state={state} className="composer__send">
+            {busy ? <Spinner /> : <span aria-hidden>Send</span>}
+            {!busy && (
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+                <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </button>
         </div>
       </div>
     </form>

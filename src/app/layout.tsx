@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Hanken_Grotesk, Libre_Caslon_Display } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono, Instrument_Sans, Poppins } from "next/font/google";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"], display: "swap" });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"], display: "swap" });
-// The candidate screens (Loom): Caslon for headings, Hanken Grotesk for everything else.
-const caslon = Libre_Caslon_Display({ variable: "--font-caslon", weight: "400", subsets: ["latin"], display: "swap" });
-const hanken = Hanken_Grotesk({ variable: "--font-hanken", weight: ["400", "500", "600"], subsets: ["latin"], display: "swap" });
+// The candidate screens: Bricolage Grotesque for the questions and headlines, Instrument Sans for everything else.
+const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"], display: "swap" });
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], display: "swap" });
+// Grade Capital's wordmark only (a geometric bold, as on grade.capital).
+const poppins = Poppins({ variable: "--font-poppins", weight: ["500", "800"], subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: "Chat with Grade",
@@ -14,11 +16,11 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: "#fcfcfd", colorScheme: "light" };
+export const viewport: Viewport = { themeColor: "#f3f5f1", colorScheme: "light" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${caslon.variable} ${hanken.variable} h-full`}>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${instrument.variable} ${bricolage.variable} ${poppins.variable} h-full`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

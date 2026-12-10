@@ -6,7 +6,8 @@ import { Button } from "@/components/ui";
 import { useAwayWatch } from "./useAwayWatch";
 import { saveChatId } from "./storage";
 import { Wordmark } from "./DetailsScreen";
-import { MessageList, type Msg } from "./Bubble";
+import { Echo, Speaker, ThreadItem, Typing, splitConversation, type Msg } from "./Bubble";
+import { Notice } from "./Notice";
 import { Composer } from "./Composer";
 import { EndCard, type EndedReason } from "./EndCard";
 import { JumpToLatest } from "./JumpToLatest";
@@ -25,6 +26,9 @@ type ChatState = {
 };
 type Progress = { firstName: string; topicIndex: number; topicCount: number };
 type SwitchResult = { count: number; allowed: number; notice: string | null; cancelled: boolean } | null;
+
+/** Past this many characters the spotlight message is set smaller, so long answers stay calm to read. */
+const LONG_CHARS = 220;
 
 const nowIso = () => new Date().toISOString();
 const localId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -220,6 +224,11 @@ export function ChatScreen({ id }: { id: string }) {
     window.setTimeout(() => setPasteNote(false), 3500);
   }
 
+  function showEarlier() {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scroller.current?.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+  }
+
   function jumpToLatest() {
     const el = scroller.current;
     if (!el) return;
@@ -229,12 +238,14 @@ export function ChatScreen({ id }: { id: string }) {
     el.scrollTo({ top: el.scrollHeight, behavior: calm ? "auto" : "smooth" });
   }
 
+  const { thread, echo, spotlight, after } = splitConversation(messages, draft !== null);
+
   if (phase === "missing") {
     return (
       <Shell switches={null} progress={null} ended={false}>
-        <div className="m-auto max-w-md px-6 py-16">
-          <h1 className="display text-[2.5rem] text-ink">We couldn’t find this chat</h1>
-          <p className="mt-4 text-muted">The link may be incomplete. You can start again from the beginning.</p>
+        <div className="m-auto max-w-md px-6 py-16 text-center">
+          <h1 className="display text-[2.25rem] text-ink">We couldn’t find this chat</h1>
+          <p className="mt-3 text-ink-2">The link may be incomplete. You can start again from the beginning.</p>
           <Link href="/" className="btn btn--primary btn--lg mt-8">
             Go to the start
           </Link>
@@ -253,85 +264,92 @@ export function ChatScreen({ id }: { id: string }) {
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
             if (stick.current) setUnseen(false);
           }}
-          className="min-h-0 flex-1 overflow-y-auto"
+          className="scroller"
         >
-          <div role="log" aria-live="polite" aria-label="Chat with Grade's AI assistant" className="chatlog">
-            <MessageList messages={messages} draft={draft} />
-            {error && !busy && !ended && (
-              <div role="alert" className="arrive notice-row" data-level="error">
-                <span className="flex-1">{error}</span>
-                <Button size="sm" variant="secondary" onClick={() => void turn(null)}>
-                  Try again
-                </Button>
+          <div role="log" aria-live="polite" aria-label="Chat with Grade's AI assistant" className="convo">
+            {thread.length > 0 && (
+              <div className="thread">
+                <p className="thread__h">Earlier in the chat</p>
+                {thread.map((m) => (
+                  <ThreadItem key={m.id} m={m} />
+                ))}
               </div>
             )}
-            {ended && <EndCard reason={endedReason} firstName={progress.firstName} />}
+            <section className="stage" aria-label="Current question">
+              <div className="stage__inner">
+                {thread.length > 0 && (
+                  <button type="button" className="earlier" onClick={showEarlier}>
+                    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+                      <path d="M7 11.5V2.5M3 6.5l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    See earlier messages
+                  </button>
+                )}
+                {echo && <Echo key={echo.id} m={echo} />}
+                {(draft !== null || spotlight) && <Speaker />}
+                {draft !== null ? (
+                  draft ? (
+                    <p className="question" data-long={draft.length > LONG_CHARS || undefined}>
+                      {draft}
+                    </p>
+                  ) : (
+                    <Typing />
+                  )
+                ) : spotlight ? (
+                  <p key={spotlight.id} className="question question--in" data-long={spotlight.text.length > LONG_CHARS || undefined}>
+                    {spotlight.text}
+                  </p>
+                ) : null}
+                {after.map((m) => (m.role === "notice" ? <Notice key={m.id} text={m.text} /> : <Echo key={m.id} m={m} />))}
+                {error && !busy && !ended && (
+                  <div role="alert" className="arrive notice-row" data-level="error">
+                    <span className="flex-1">{error}</span>
+                    <Button size="sm" variant="secondary" onClick={() => void turn(null)}>
+                      Try again
+                    </Button>
+                  </div>
+                )}
+                {ended ? (
+                  <EndCard reason={endedReason} firstName={progress.firstName} />
+                ) : (
+                  phase === "ready" && (
+                    <Composer value={input} onChange={setInput} onSend={send} busy={busy} pasteNote={pasteNote} onBlockPaste={blockPaste} inputRef={inputRef} />
+                  )
+                )}
+                {!ended && phase === "ready" && !messages.some((m) => m.role === "candidate") && (
+                  <ul className="tips" aria-label="Good to know">
+                    {GOOD_TO_KNOW.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
           </div>
         </div>
         {unseen && !ended && <JumpToLatest onClick={jumpToLatest} />}
       </div>
-
-      {!ended && phase === "ready" && (
-        <Composer value={input} onChange={setInput} onSend={send} busy={busy} pasteNote={pasteNote} onBlockPaste={blockPaste} inputRef={inputRef} />
-      )}
     </Shell>
   );
 }
 
 type Switches = { count: number; allowed: number };
 
-const GOOD_TO_KNOW = [
-  "There are no right or wrong answers.",
-  "Simple English is perfect. Write the way you’d talk.",
-  "Not sure about something? Just say so.",
-] as const;
+// Neutral reassurance only: never what each part of the chat is about or what we look for.
+const GOOD_TO_KNOW = ["No right or wrong answers", "Simple English is perfect", "Not sure? Just say so"] as const;
 
 function Shell({ switches, progress, ended, children }: { switches: Switches | null; progress: Progress | null; ended: boolean; children: React.ReactNode }) {
   const count = progress?.topicCount ?? 0;
   return (
-    <div className="loom h-dvh min-h-0! overflow-hidden" data-theme="loom">
-      <header className="shrink-0 border-b-2 border-ink">
-        <div className="flex h-16 items-center justify-between gap-3 px-5 sm:px-10">
-          <Wordmark suffix="AI assistant" />
-          {switches && (
-            <div className="lg:hidden">
-              <SwitchMeter count={switches.count} allowed={switches.allowed} />
-            </div>
-          )}
+    <div className="calm spot h-dvh min-h-0! overflow-hidden" data-theme="calm">
+      <header className="chat-top">
+        <Wordmark />
+        <div className="chat-top__right">
+          {progress && count > 0 && <ProgressMeter count={count} index={progress.topicIndex} ended={ended} />}
+          {switches && <SwitchMeter count={switches.count} allowed={switches.allowed} />}
         </div>
-        {progress && count > 0 && (
-          <div className="border-t border-rule bg-paper-2 px-5 py-2.5 sm:px-10">
-            <ProgressMeter count={count} index={progress.topicIndex} ended={ended} />
-          </div>
-        )}
       </header>
-
-      <div className="flex min-h-0 flex-1">
-        {progress && (
-          <aside className="hidden w-[20rem] shrink-0 flex-col justify-between overflow-y-auto border-r border-rule bg-paper-2 px-8 py-10 lg:flex" aria-label="About this chat">
-            <div>
-              <p className="display text-[2.25rem] text-ink">{progress.firstName ? `Hello, ${progress.firstName}` : "Hello"}</p>
-              <p className="mt-3 text-muted">A short, relaxed chat. Our team reads every one.</p>
-              {/* Neutral reassurance only: never what each part of the chat is about or what we look for. */}
-              <h2 className="label mb-2 mt-10">Good to know</h2>
-              <ul className="rows">
-                {GOOD_TO_KNOW.map((line, i) => (
-                  <li key={line}>
-                    <span className="rows__n">{i + 1}</span>
-                    <span className="text-ink-2">{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            {switches && (
-              <div className="mt-10 border-t border-rule pt-4">
-                <SwitchMeter count={switches.count} allowed={switches.allowed} showRule />
-              </div>
-            )}
-          </aside>
-        )}
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

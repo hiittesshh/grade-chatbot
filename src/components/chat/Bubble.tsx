@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Notice } from "./Notice";
+import { GradeTile } from "./GradeLogo";
 
 export type Role = "assistant" | "candidate" | "notice";
 export type Msg = { id: string; role: Role; text: string; createdAt?: string };
@@ -12,108 +13,78 @@ export function formatTime(iso?: string): string {
   return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-/** Grade's mark beside the first message of a group. */
-function Mark() {
-  return (
-    <span aria-hidden className="bubble__mark">
-      G
-    </span>
-  );
-}
-
-function Time({ iso, who }: { iso?: string; who: string }) {
-  const t = formatTime(iso);
-  if (!t) return null;
-  return (
-    <time dateTime={iso} className="bubble__time">
-      <span className="sr-only">{who}, </span>
-      {t}
-    </time>
-  );
-}
-
-/** One run of messages from the same speaker, with a small time under the last one. */
-function Group({ role, messages }: { role: "assistant" | "candidate"; messages: Msg[] }) {
-  const last = messages[messages.length - 1];
-  if (role === "candidate") {
-    return (
-      <div className="bubble-group bubble-group--you arrive">
-        {messages.map((m) => (
-          <p key={m.id} className="bubble bubble--you">
-            {m.text}
-          </p>
-        ))}
-        <Time iso={last.createdAt} who="You" />
-      </div>
-    );
+/**
+ * Splits the conversation for the spotlight layout:
+ * - spotlight: the question being asked now (or the reply streaming in),
+ * - echo: the candidate's answer just before it, shown small above the question,
+ * - after: notices and an unanswered message that came after the question,
+ * - thread: everything earlier, shown as a quiet transcript.
+ */
+export function splitConversation(messages: Msg[], streaming: boolean) {
+  if (streaming) {
+    let end = messages.length;
+    while (end > 0 && messages[end - 1].role !== "assistant") end--;
+    const tail = messages.slice(end);
+    const echo = [...tail].reverse().find((m) => m.role === "candidate") ?? null;
+    return { thread: messages.slice(0, end), echo, spotlight: null, after: tail.filter((m) => m !== echo) };
   }
+  let s = -1;
+  for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") { s = i; break; }
+  if (s < 0) return { thread: [], echo: null, spotlight: null, after: messages };
+  let e = -1;
+  for (let i = s - 1; i >= 0; i--) if (messages[i].role === "candidate") { e = i; break; }
+  const echo = e >= 0 ? messages[e] : null;
+  return {
+    thread: messages.slice(0, s).filter((m) => m !== echo),
+    echo,
+    spotlight: messages[s],
+    after: messages.slice(s + 1),
+  };
+}
+
+/** One line of the earlier transcript. */
+export function ThreadItem({ m }: { m: Msg }) {
+  if (m.role === "notice") return <Notice text={m.text} quiet />;
+  const you = m.role === "candidate";
+  const t = formatTime(m.createdAt);
   return (
-    <div className="bubble-group arrive">
-      <Mark />
-      <div className="bubble-group__col">
-        {messages.map((m) => (
-          <p key={m.id} className="bubble bubble--grade">
-            {m.text}
-          </p>
-        ))}
-        <Time iso={last.createdAt} who="Grade" />
-      </div>
+    <div className="thread__item" data-who={you ? "you" : "grade"}>
+      <span className="thread__who">
+        {you ? "You" : "Grade"}
+        {t && <time dateTime={m.createdAt}>{t}</time>}
+      </span>
+      <p className="thread__text">{m.text}</p>
     </div>
   );
 }
 
-/** Shell for a bubble that is still streaming in (no time yet) or showing the typing indicator. */
-function Live({ children, label }: { children: ReactNode; label?: string }) {
+/** The candidate's latest answer, shown small above the next question. */
+export function Echo({ m }: { m: Msg }) {
   return (
-    <div className="bubble-group" role={label ? "status" : undefined} aria-label={label}>
-      <Mark />
-      <div className="bubble-group__col">{children}</div>
+    <div className="echo">
+      <span className="echo__who">You</span>
+      <p className="echo__text">{m.text}</p>
+    </div>
+  );
+}
+
+/** Who is speaking in the spotlight. */
+export function Speaker({ children }: { children?: ReactNode }) {
+  return (
+    <div className="speaker">
+      <GradeTile size={26} round />
+      <span>Grade</span>
+      {children}
     </div>
   );
 }
 
 export function Typing() {
   return (
-    <Live label="Grade is typing">
-      <span className="bubble bubble--grade bubble--typing">
-        {[0, 1, 2].map((i) => (
-          <span key={i} aria-hidden className="typing-dot" style={{ animationDelay: `${i * 160}ms` }} />
-        ))}
-      </span>
-    </Live>
-  );
-}
-
-/** The whole conversation: grouped bubbles, notices between them, and the reply still arriving. */
-export function MessageList({ messages, draft }: { messages: Msg[]; draft: string | null }) {
-  const items: ReactNode[] = [];
-  let run: Msg[] = [];
-  const flush = () => {
-    if (!run.length) return;
-    items.push(<Group key={run[0].id} role={run[0].role as "assistant" | "candidate"} messages={run} />);
-    run = [];
-  };
-  for (const m of messages) {
-    if (m.role === "notice") {
-      flush();
-      items.push(<Notice key={m.id} text={m.text} />);
-    } else {
-      if (run.length && run[0].role !== m.role) flush();
-      run.push(m);
-    }
-  }
-  flush();
-  return (
-    <>
-      {items}
-      {draft !== null &&
-        (draft ? (
-          <Live>
-            <p className="bubble bubble--grade">{draft}</p>
-          </Live>
-        ) : (
-          <Typing />
-        ))}
-    </>
+    <div className="question question--typing" role="status" aria-label="Grade is typing">
+      {[0, 1, 2].map((i) => (
+        <span key={i} aria-hidden className="typing-dot" style={{ animationDelay: `${i * 160}ms` }} />
+      ))}
+    </div>
   );
 }

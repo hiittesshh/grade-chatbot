@@ -86,11 +86,14 @@ export const TOPICS: readonly Topic[] = [
   },
   {
     key: "wrapup",
-    title: "Wrap-up",
+    title: "Proof of work & wrap-up",
     maxReplies: 2,
-    goal: "Give them a chance to share a link or ask about Grade (answer from the facts about Grade), then close warmly.",
-    opener: "That's all from my side! Anything you'd like the team to see, or anything you'd like to know about Grade?",
-    enoughWhen: "They've shared something, had their question about Grade answered, or said no. Then close.",
+    goal:
+      "Ask for proof of work before saying goodbye: links to campaigns they ran, content, SEO or GEO results, videos, anything they've made. Sharing nothing is fine. If they ask about Grade, answer from the facts about Grade. Then close warmly.",
+    opener:
+      "Last thing before I let you go: do you have any proof of work you'd like the team to see? Links to campaigns, content, SEO or GEO results, anything you've made. Questions about Grade are welcome too.",
+    enoughWhen:
+      "They've shared their proof of work or said they have none, and any question about Grade is answered. Then close. If they already shared links earlier in the chat, acknowledge those and ask only whether there's anything else.",
     followUps: [],
   },
 ] as const;

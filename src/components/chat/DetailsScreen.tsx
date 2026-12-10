@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Button, cx } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { BEFORE_YOU_START, CONSENT_TEXT, EXPERIENCE, JOIN_TEXT, LINKEDIN_ERROR, REQUIREMENTS, normalizeLinkedin } from "@/lib/validation";
 import { saveChatId, savedChatId } from "./storage";
+import { GradeTile } from "./GradeLogo";
 
 type Form = { fullName: string; email: string; phone: string; linkedin: string; experience: string; canJoinImmediately: boolean; consent: boolean };
 const EMPTY: Form = { fullName: "", email: "", phone: "", linkedin: "", experience: "", canJoinImmediately: false, consent: false };
@@ -86,37 +87,33 @@ export function DetailsScreen() {
     }
   }
 
+  const expIndex = EXPERIENCE.findIndex((o) => o === f.experience);
+
   return (
-    <div className="loom" data-theme="loom">
-      <header className="border-b-2 border-ink">
-        <div className="mx-auto flex h-16 w-full max-w-[72rem] items-center justify-between gap-4 px-5 sm:px-10">
+    <div className="calm" data-theme="calm">
+      <header className="details-top">
+        <div className="details-top__in">
           <Wordmark />
         </div>
       </header>
 
       {resumeId && (
-        <div className="band arrive">
-          <div className="mx-auto flex w-full max-w-[72rem] flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-10">
-            <span>You have a chat in progress.</span>
-            <button type="button" className="btn btn--sm btn--on-band" onClick={() => router.push(`/chat/${resumeId}`)}>
-              Continue it
-            </button>
-          </div>
+        <div className="resume arrive">
+          <span>You have a chat in progress.</span>
+          <button type="button" className="btn btn--sm btn--secondary" onClick={() => router.push(`/chat/${resumeId}`)}>
+            Continue it
+          </button>
         </div>
       )}
 
-      <main className="mx-auto w-full max-w-[72rem] flex-1 px-5 pb-12 pt-8 sm:px-10 lg:pb-4 lg:pt-6">
-        <form
-          onSubmit={submit}
-          noValidate
-          className="grid gap-x-16 gap-y-8 lg:gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:[grid-template-areas:'intro_fields'_'rules_fields'_'rules_submit'] [grid-template-areas:'intro'_'fields'_'rules'_'submit']"
-        >
-          <div className="[grid-area:intro]">
-            <h1 className="display text-[2.75rem] text-ink sm:text-[3.5rem] lg:text-[4.25rem]">Before we chat</h1>
-            <p className="mt-4 max-w-[34ch] text-lg text-muted">A few details so we know who we’re talking to.</p>
-            <ul className="tags" aria-label="Requirements for this role">
+      <main className="flex-1">
+        <form onSubmit={submit} noValidate className="details">
+          <div className="details__intro">
+            <h1 className="display details__title">Before we chat, a little about you.</h1>
+            <p className="details__lede">Just the basics, so our team knows who they’re reading.</p>
+            <ul className="reqs" aria-label="Requirements for this role">
               {REQUIREMENTS.map((r) => (
-                <li key={r} className="tag">
+                <li key={r} className="req">
                   <CheckIcon />
                   {r}
                 </li>
@@ -124,21 +121,21 @@ export function DetailsScreen() {
             </ul>
           </div>
 
-          <div className="[grid-area:rules] lg:self-start">
-            <section aria-labelledby="start-h">
-              <h2 id="start-h" className="label mb-2">Before you start</h2>
-              <ol className="rows">
-                {BEFORE_YOU_START.map((line, i) => (
-                  <li key={line}>
-                    <span className="rows__n">{i + 1}</span>
-                    <span className="text-ink-2">{line}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </div>
+          <section className="details__rules" aria-labelledby="start-h">
+            <h2 id="start-h" className="label rules__title">Before you start</h2>
+            <ul className="rules">
+              {BEFORE_YOU_START.map((line, i) => (
+                <li key={line} className="rule">
+                  <span className="rule__icon" aria-hidden>
+                    {RULE_ICONS[i]}
+                  </span>
+                  <span className="rule__text">{line}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-          <div className="[grid-area:fields] ink-rule space-y-4 pt-5 lg:space-y-3 lg:pt-4">
+          <div className="details__form sheet">
             <Field id="f-fullName" label="Full name" error={errors.fullName} valid={ok.fullName}>
               <input id="f-fullName" className="field" autoComplete="name" value={f.fullName} onChange={(e) => set({ fullName: e.target.value })} aria-invalid={!!errors.fullName || undefined} aria-describedby={errors.fullName ? "f-fullName-err" : undefined} />
             </Field>
@@ -147,7 +144,7 @@ export function DetailsScreen() {
             </Field>
             <Field id="f-phone" label="Mobile" error={errors.phone} valid={ok.phone} bare>
               <div className="phone">
-                <span className="inline-flex items-center border border-r-0 border-[color:var(--color-line-strong)] bg-paper-2 px-3 text-ink-2">+91</span>
+                <span className="phone__cc">+91</span>
                 <span className="fieldwrap">
                 <input
                   id="f-phone"
@@ -160,7 +157,7 @@ export function DetailsScreen() {
                   aria-invalid={!!errors.phone || undefined}
                   aria-describedby={errors.phone ? "f-phone-err" : undefined}
                 />
-                {ok.phone && <CheckIcon className="fieldwrap__ok" />}
+                {ok.phone && <ValidMark />}
                 </span>
               </div>
             </Field>
@@ -168,25 +165,31 @@ export function DetailsScreen() {
               <input id="f-linkedin" type="url" inputMode="url" className="field" autoComplete="url" placeholder="linkedin.com/in/your-name" value={f.linkedin} onChange={(e) => set({ linkedin: e.target.value })} aria-invalid={!!errors.linkedin || undefined} aria-describedby={errors.linkedin ? "f-linkedin-err" : undefined} />
             </Field>
             <div id="f-experience" tabIndex={-1} className="outline-none">
-              <div className="mb-1.5 flex items-baseline gap-2 font-medium text-ink">
+              <div className="fld__label">
                 <span id="f-experience-label">Years of experience</span>
                 {errors.experience && (
-                  <span id="f-experience-err" role="alert" className="arrive ml-auto text-sm font-normal text-error">
+                  <span id="f-experience-err" role="alert" className="fld__err">
                     {errors.experience}
                   </span>
                 )}
               </div>
-              <div role="radiogroup" aria-labelledby="f-experience-label" aria-invalid={!!errors.experience || undefined} className="seg">
+              <div
+                role="radiogroup"
+                aria-labelledby="f-experience-label"
+                aria-invalid={!!errors.experience || undefined}
+                className="seg"
+                style={{ "--n": EXPERIENCE.length, "--i": Math.max(expIndex, 0) } as CSSProperties}
+              >
                 {EXPERIENCE.map((o) => (
                   <button key={o} type="button" role="radio" aria-checked={f.experience === o} className="seg__opt" onClick={() => set({ experience: o })}>
-                    {f.experience === o && <CheckIcon />}
-                    {o}
+                    {o} yrs
                   </button>
                 ))}
+                <span className="seg__thumb" aria-hidden data-empty={expIndex < 0 || undefined} />
               </div>
             </div>
 
-            <div className="space-y-2 pt-1 lg:space-y-1.5">
+            <div className="ticks">
               <Tick id="f-canJoinImmediately" checked={f.canJoinImmediately} onChange={(v) => set({ canJoinImmediately: v })} error={errors.canJoinImmediately}>
                 {JOIN_TEXT}
               </Tick>
@@ -194,22 +197,22 @@ export function DetailsScreen() {
                 {CONSENT_TEXT}
               </Tick>
             </div>
-          </div>
 
-          <div className="[grid-area:submit] space-y-3">
-            {formError && (
-              <p role="alert" className="arrive border-l-2 border-error bg-paper-2 px-4 py-3 text-ink">
-                {formError}
-              </p>
-            )}
-            <Button type="submit" size="lg" busy={busy} disabled={busy} className="w-full">
-              Start the chat
-              {!busy && (
-                <svg className="btn__arrow" width="18" height="18" viewBox="0 0 18 18" aria-hidden>
-                  <path d="M3 9h11M9.5 4.5 14 9l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
-                </svg>
+            <div className="sheet__submit">
+              {formError && (
+                <p role="alert" className="sheet__error arrive">
+                  {formError}
+                </p>
               )}
-            </Button>
+              <Button type="submit" size="lg" busy={busy} disabled={busy} className="w-full">
+                Start the chat
+                {!busy && (
+                  <svg className="btn__arrow" width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+                    <path d="M3 9h11M9.5 4.5 14 9l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </Button>
+            </div>
           </div>
         </form>
       </main>
@@ -217,15 +220,32 @@ export function DetailsScreen() {
   );
 }
 
-/** Grade's wordmark for the candidate screens: an indigo square and the name. */
+/** Icons for the three "Before you start" lines: the chat, staying on the page, typing your own answers. */
+const RULE_ICONS = [
+  <svg key="chat" width="18" height="18" viewBox="0 0 18 18">
+    <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3h0A1.5 1.5 0 0 1 3 10.5v-6Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>,
+  <svg key="page" width="18" height="18" viewBox="0 0 18 18">
+    <rect x="2.5" y="3.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M2.5 6.5h13" stroke="currentColor" strokeWidth="1.5" />
+    <circle cx="4.75" cy="5" r=".6" fill="currentColor" />
+  </svg>,
+  <svg key="type" width="18" height="18" viewBox="0 0 18 18">
+    <rect x="2" y="5" width="14" height="8.5" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M5 8h.01M7.5 8h.01M10 8h.01M12.5 8h.01M6 10.75h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>,
+];
+
+/** Grade Capital's logo for the candidate screens: the gold G on its dark tile, and the wordmark. */
 export function Wordmark({ suffix }: { suffix?: string }) {
   return (
-    <span className="inline-flex items-center gap-3">
-      <span aria-hidden className="grid h-7 w-7 place-items-center bg-accent text-[15px] font-semibold leading-none text-accent-ink">
-        G
+    <span className="wordmark" role="img" aria-label="Grade Capital">
+      <GradeTile size={34} />
+      <span className="wordmark__type" aria-hidden>
+        <span className="wordmark__name">GRADE</span>
+        <span className="wordmark__sub">CAPITAL</span>
       </span>
-      <span className="text-lg font-semibold leading-none text-ink">Grade</span>
-      {suffix && <span className="hidden whitespace-nowrap border-l border-rule pl-3 text-muted sm:inline">{suffix}</span>}
+      {suffix && <span className="wordmark__suffix hidden sm:inline">{suffix}</span>}
     </span>
   );
 }
@@ -233,19 +253,30 @@ export function Wordmark({ suffix }: { suffix?: string }) {
 function CheckIcon({ className }: { className?: string }) {
   return (
     <svg className={className} width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-      <path d="M2.5 7.3 5.6 10.2 11.5 3.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
+      <path d="M3 7.4 5.8 10 11 4.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-/** A labelled field. `valid` adds a quiet tick once the value passes; `bare` leaves the wrapper to the caller. */
+/** The small pine check that settles into a field once its value passes. */
+function ValidMark() {
+  return (
+    <span className="fieldwrap__ok" aria-hidden>
+      <svg width="12" height="12" viewBox="0 0 14 14">
+        <path d="M3 7.4 5.8 10 11 4.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
+/** A labelled field. `valid` adds a quiet check once the value passes; `bare` leaves the wrapper to the caller. */
 function Field({ id, label, error, valid, bare, children }: { id: string; label: string; error?: string; valid?: boolean; bare?: boolean; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 flex items-baseline gap-2 font-medium text-ink">
+      <label htmlFor={id} className="fld__label">
         <span>{label}</span>
         {error && (
-          <span id={`${id}-err`} role="alert" className="arrive ml-auto text-sm font-normal text-error">
+          <span id={`${id}-err`} role="alert" className="fld__err">
             {error}
           </span>
         )}
@@ -253,7 +284,7 @@ function Field({ id, label, error, valid, bare, children }: { id: string; label:
       {bare ? children : (
         <div className="fieldwrap">
           {children}
-          {valid && <CheckIcon className="fieldwrap__ok" />}
+          {valid && <ValidMark />}
         </div>
       )}
     </div>
@@ -264,10 +295,10 @@ function Tick({ id, checked, onChange, error, children }: { id: string; checked:
   return (
     <label htmlFor={id} className="tickrow">
       <input id={id} type="checkbox" className="check" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-invalid={!!error || undefined} aria-describedby={error ? `${id}-err` : undefined} />
-      <span className="leading-snug">
+      <span>
         {children}
         {error && (
-          <span id={`${id}-err`} role="alert" className={cx("arrive ml-2 text-sm text-error")}>
+          <span id={`${id}-err`} role="alert" className="tickrow__err">
             {error}
           </span>
         )}

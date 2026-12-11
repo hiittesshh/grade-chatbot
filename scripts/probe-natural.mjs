@@ -100,13 +100,20 @@ async function send(id, text) {
   return { reply, done, secs: (Date.now() - t0) / 1000, status: r.status };
 }
 
+/** The details form as the browser sends it: fields plus a small resume PDF (the resume is required). */
+function signupForm(fields) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, String(v));
+  form.append("resume", new Blob(["%PDF-1.4\n% probe resume\n"], { type: "application/pdf" }), "resume.pdf");
+  return form;
+}
+
 for (const [name, answers] of Object.entries(PERSONAS)) {
   if (only && !only.includes(name)) continue;
   console.log(`\n=== ${name} ===`);
   const res = await fetch(`${BASE}/api/interviews`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ fullName: `Priya ${name}`, email: `probe-natural-${name}-${Date.now()}@example.com`, phone: "9876543210", linkedin: "https://www.linkedin.com/in/priya-probe", experience: "3–5", canJoinImmediately: true, consent: true }),
+    body: signupForm({ fullName: `Priya ${name}`, email: `probe-natural-${name}-${Date.now()}@example.com`, phone: "9876543210", linkedin: "https://www.linkedin.com/in/priya-probe", social: "https://www.instagram.com/priya.probe", experience: "3–5", canJoinImmediately: true, consent: true }),
   });
   const { id } = await res.json();
   const start = Date.now();

@@ -149,6 +149,33 @@
 
   .calm .fld__label { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.1rem; font-size: 0.875rem; font-weight: 500; color: var(--color-ink-2); }
   .calm .fld__err { margin-left: auto; font-size: 0.8125rem; font-weight: 500; color: var(--color-error); animation: calm-fade 200ms ease both; }
+  /* Two short fields side by side on desktop, so the whole form fits one screen. */
+  .calm .pair { display: grid; gap: 1.1rem; }
+  @media (min-width: 1024px) {
+    /* Bottom-aligned, so the inputs stay level when one label's error wraps to a second line. */
+    .calm .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 0.95rem 1.5rem; }
+    .calm .pair .fld__label { flex-wrap: wrap; column-gap: 0.5rem; row-gap: 0; }
+    .calm .pair .fld__err { margin-left: 0; }
+  }
+  .calm .fld__help { margin: 0.3rem 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--color-muted); }
+  .calm .fld__help[data-error] { color: var(--color-error); font-weight: 500; animation: calm-fade 200ms ease both; }
+
+  /* Resume: a dashed row that opens the file picker, then a solid row with the picked file. */
+  .calm .cv { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 46px; margin-top: 0.3rem; padding: 0.5rem 0.85rem; border: 1.5px dashed var(--color-line-strong); border-radius: 12px; background: transparent; color: var(--color-ink-2); font: inherit; font-size: 0.9375rem; text-align: left; cursor: pointer; transition: border-color 200ms ease, background-color 200ms ease; }
+  @media (hover: hover) { .calm button.cv:hover { border-color: var(--color-accent); background: var(--color-paper-2); } }
+  .calm .cv:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .calm .cv--picked { border-style: solid; border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-ink); cursor: default; animation: calm-fade 200ms ease both; }
+  .calm .cv[data-invalid] { border-color: var(--color-error); }
+  .calm .cv--picked[data-invalid] { background: #fbeeec; }
+  .calm .cv--picked:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .calm .cv__icon { flex: none; color: var(--color-accent); }
+  .calm .cv__cta { font-weight: 500; color: var(--color-ink); }
+  .calm .cv__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .calm .cv__size { margin-left: auto; flex: none; font-size: 0.8125rem; color: var(--color-muted); }
+  .calm .cv__remove { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--color-ink-2); cursor: pointer; }
+  @media (hover: hover) { .calm .cv__remove:hover { background: var(--color-paper); color: var(--color-ink); } }
+  .calm .cv__remove:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
   .calm .fieldwrap { position: relative; }
   .calm .fieldwrap .field { padding-right: 2rem; }
   .calm .fieldwrap__ok { position: absolute; right: 0; top: 50%; margin-top: -10px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--color-accent); color: #fff; pointer-events: none; animation: calm-pop 260ms var(--ease-calm) both; }
@@ -259,6 +286,9 @@
   }
   .calm .composer__paste { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.75rem; padding: 0.55rem 0.85rem; border-radius: 12px; background: #fbf3e4; font-size: 0.875rem; color: #4d3500; }
   .calm .composer__paste svg { flex: none; color: var(--color-caution); }
+  /* Link window: a quiet pine note that switching tabs and pasting links are fine right now. */
+  .calm .composer__links { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.75rem; padding: 0.55rem 0.85rem; border-radius: 12px; background: var(--color-accent-soft); font-size: 0.875rem; color: var(--color-ink); }
+  .calm .composer__links svg { flex: none; color: var(--color-accent); }
 
   .calm .tips { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 1.75rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--color-muted); }
   .calm .tips > li { display: inline-flex; align-items: center; gap: 0.45rem; }

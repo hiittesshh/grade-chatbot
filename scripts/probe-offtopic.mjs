@@ -16,6 +16,14 @@ const BASE = (args.find((a) => !a.startsWith("--")) || "http://localhost:3000").
 const ASIDE_CHECK = !args.includes("--no-aside-check");
 const FREE_ASIDES = 2;
 
+/** The details form as the browser sends it: fields plus a small resume PDF (the resume is required). */
+function signupForm(fields) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, String(v));
+  form.append("resume", new Blob(["%PDF-1.4\n% probe resume\n"], { type: "application/pdf" }), "resume.pdf");
+  return form;
+}
+
 const failures = [];
 const check = (ok, what) => {
   console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`);
@@ -25,11 +33,12 @@ const check = (ok, what) => {
 async function createChat(scenario) {
   const res = await fetch(`${BASE}/api/interviews`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
+    body: signupForm({
       fullName: `Probe ${scenario}`,
       email: `probe-${scenario}-${Date.now()}@example.com`,
       phone: "9876543210",
+      linkedin: "https://www.linkedin.com/in/probe",
+      social: "https://www.instagram.com/probe",
       experience: "3–5",
       canJoinImmediately: true,
       consent: true,

@@ -43,9 +43,16 @@ function seconds(ms: number): string {
  * Apply one switch to the running count. `priorCount` is how many counted switches
  * were already on record before this one.
  */
-export function applySwitch(priorCount: number, kind: SwitchKind, ms: number | null, at = new Date().toISOString()): SwitchVerdict {
+export function applySwitch(
+  priorCount: number,
+  kind: SwitchKind,
+  ms: number | null,
+  at = new Date().toISOString(),
+  /** True while the interviewer is asking for a link: the switch is logged but never counted. */
+  free = false,
+): SwitchVerdict {
   const safeMs = typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? Math.round(ms) : null;
-  const counted = isCounted(kind, safeMs);
+  const counted = !free && isCounted(kind, safeMs);
   const event: SwitchEvent = { at, kind, ms: kind === "reopen" ? null : safeMs, counted };
   if (!counted) return { event, count: priorCount, cancels: false, notice: null };
 

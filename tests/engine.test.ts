@@ -7,7 +7,7 @@ import { fakeClient } from "@/lib/ai/fake";
 import type { AiClient } from "@/lib/ai/types";
 import { checkQuotes, evaluate, scorerPrompt, systemFlags } from "@/lib/evaluation/evaluate";
 
-const details = { fullName: "Priya Sharma", email: "priya@example.com", phone: "9876543210", linkedin: "https://www.linkedin.com/in/priya-sharma", experience: "3–5" as const, canJoinImmediately: true as const, consent: true as const };
+const details = { fullName: "Priya Sharma", email: "priya@example.com", phone: "9876543210", linkedin: "https://www.linkedin.com/in/priya-sharma", social: "https://www.instagram.com/priya.creates", experience: "3–5" as const, canJoinImmediately: true as const, consent: true as const };
 const fake = fakeClient({ delayMs: 0 });
 
 async function turn(client: AiClient, id: string, text: string | null) {

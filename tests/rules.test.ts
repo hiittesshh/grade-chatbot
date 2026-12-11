@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applySwitch, isCounted } from "@/lib/tab-rule";
 import { recommend, weightedScore } from "@/lib/evaluation/rubric";
 import { quoteAppears } from "@/lib/evaluation/evaluate";
-import { detailsSchema } from "@/lib/validation";
+import { asksForLink, detailsSchema, isOnlyLinks, normalizeSocial, resumeKind, resumeLooksOk } from "@/lib/validation";
 
 describe("tab-switch rule", () => {
   it("doesn't count an absence under 2 seconds, counts 2 seconds or more", () => {
@@ -21,6 +21,54 @@ describe("tab-switch rule", () => {
     const fourth = applySwitch(3, "away", 5000);
     expect(fourth.cancels).toBe(true);
     expect(fourth.notice).toMatch(/This chat has ended/);
+  });
+
+  it("logs but never counts a switch while a link is being asked for", () => {
+    expect(applySwitch(3, "away", 60_000, undefined, true)).toMatchObject({ count: 3, cancels: false, notice: null, event: { counted: false, ms: 60_000 } });
+    expect(applySwitch(1, "reopen", null, undefined, true)).toMatchObject({ count: 1, event: { counted: false } });
+  });
+});
+
+describe("social account, resume and link rules", () => {
+  it("accepts the five sites and normalizes them", () => {
+    expect(normalizeSocial("instagram.com/priya.creates/")).toBe("https://instagram.com/priya.creates");
+    expect(normalizeSocial("https://www.reddit.com/r/IndiaInvestments")).toBe("https://www.reddit.com/r/IndiaInvestments");
+    expect(normalizeSocial("youtube.com/@grade")).toBe("https://youtube.com/@grade");
+    expect(normalizeSocial("https://youtu.be/abc123")).toBe("https://youtu.be/abc123");
+    expect(normalizeSocial("https://m.facebook.com/profile.php?id=42#x")).toBe("https://m.facebook.com/profile.php?id=42");
+    expect(normalizeSocial("linkedin.com/company/grade")).toBe("https://linkedin.com/company/grade");
+  });
+
+  it("rejects other sites, bare domains and look-alikes", () => {
+    for (const v of ["", "priya", "instagram.com", "https://twitter.com/x", "https://instagram.com.evil.com/x", "https://evilinstagram.com/x", "javascript:alert(1)"]) {
+      expect(normalizeSocial(v)).toBeNull();
+    }
+  });
+
+  it("knows a resume by its first bytes, not its name", () => {
+    const b = (...x: number[]) => new Uint8Array(x);
+    expect(resumeKind(b(0x25, 0x50, 0x44, 0x46, 0x2d))).toBe("pdf");
+    expect(resumeKind(b(0x50, 0x4b, 0x03, 0x04))).toBe("docx");
+    expect(resumeKind(b(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1))).toBe("doc");
+    expect(resumeKind(b(0x4d, 0x5a, 0x90, 0x00))).toBeNull(); // an .exe renamed to .pdf
+    expect(resumeLooksOk("cv.PDF", 1000)).toBe(true);
+    expect(resumeLooksOk("cv.png", 1000)).toBe(false);
+    expect(resumeLooksOk("cv.pdf", 6 * 1024 * 1024)).toBe(false);
+  });
+
+  it("spots a request for links or proof of work", () => {
+    expect(asksForLink("Got a link to something you've made like that?")).toBe(true);
+    expect(asksForLink("Do you have any proof of work you'd like the team to see?")).toBe(true);
+    expect(asksForLink("Is your LinkedIn up to date?")).toBe(false);
+    expect(asksForLink("How would you tackle this?")).toBe(false);
+  });
+
+  it("lets only links through a paste", () => {
+    expect(isOnlyLinks("https://example.com/reel/42")).toBe(true);
+    expect(isOnlyLinks("behance.net/priya, https://youtu.be/x\nwww.site.in/work")).toBe(true);
+    expect(isOnlyLinks("Here is my answer: https://example.com")).toBe(false);
+    expect(isOnlyLinks("I would use Claude for the script")).toBe(false);
+    expect(isOnlyLinks("")).toBe(false);
   });
 });
 
@@ -53,7 +101,7 @@ describe("quote check", () => {
 });
 
 describe("details form", () => {
-  const ok = { fullName: "Priya Sharma", email: "Priya@Example.com", phone: "+91 98765 43210", linkedin: "linkedin.com/in/priya-sharma", experience: "3–5", canJoinImmediately: true, consent: true };
+  const ok = { fullName: "Priya Sharma", email: "Priya@Example.com", phone: "+91 98765 43210", linkedin: "linkedin.com/in/priya-sharma", social: "instagram.com/priya.creates", experience: "3–5", canJoinImmediately: true, consent: true };
   it("accepts a valid form and cleans the phone and email", () => {
     const r = detailsSchema.parse(ok);
     expect(r.phone).toBe("9876543210");

@@ -1,6 +1,6 @@
 import "server-only";
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Status } from "./statuses";
@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS candidates (
   email TEXT NOT NULL UNIQUE,
   phone TEXT NOT NULL,
   linkedin TEXT NOT NULL DEFAULT '',
+  social TEXT NOT NULL DEFAULT '',
+  resume_file TEXT NOT NULL DEFAULT '',
+  resume_name TEXT NOT NULL DEFAULT '',
   experience TEXT NOT NULL,
   can_join_immediately INTEGER NOT NULL,
   consent_at TEXT NOT NULL,
@@ -113,6 +116,9 @@ const ADDED_COLUMNS: [string, string][] = [
   ["asides_in_row", "INTEGER NOT NULL DEFAULT 0"],
   ["aside_count", "INTEGER NOT NULL DEFAULT 0"],
   ["linkedin", "TEXT NOT NULL DEFAULT ''"],
+  ["social", "TEXT NOT NULL DEFAULT ''"],
+  ["resume_file", "TEXT NOT NULL DEFAULT ''"],
+  ["resume_name", "TEXT NOT NULL DEFAULT ''"],
 ];
 
 function migrate(db: DatabaseSync) {
@@ -167,6 +173,12 @@ export type Candidate = {
   email: string;
   phone: string;
   linkedin: string;
+  /** A brand or client account they manage for work (Instagram, Reddit, YouTube, LinkedIn or Facebook). */
+  social: string;
+  /** The stored resume's file name inside RESUME_DIR, or "" when none was uploaded. */
+  resumeFile: string;
+  /** The resume's name as the candidate uploaded it. */
+  resumeName: string;
   experience: string;
   canJoinImmediately: boolean;
   topicIndex: number;
@@ -216,6 +228,9 @@ function toCandidate(r: Row): Candidate {
     email: r.email as string,
     phone: r.phone as string,
     linkedin: (r.linkedin as string) ?? "",
+    social: (r.social as string) ?? "",
+    resumeFile: (r.resume_file as string) ?? "",
+    resumeName: (r.resume_name as string) ?? "",
     experience: r.experience as string,
     canJoinImmediately: Boolean(r.can_join_immediately),
     topicIndex: Number(r.topic_index),
@@ -243,15 +258,26 @@ export function createCandidate(d: Details, meta: { userAgent: string }): Candid
   try {
     db()
       .prepare(
-        `INSERT INTO candidates (id, ref, created_at, updated_at, status, full_name, email, phone, linkedin, experience, can_join_immediately, consent_at, user_agent)
-         VALUES (?, ?, ?, ?, 'In progress', ?, ?, ?, ?, ?, 1, ?, ?)`,
+        `INSERT INTO candidates (id, ref, created_at, updated_at, status, full_name, email, phone, linkedin, social, experience, can_join_immediately, consent_at, user_agent)
+         VALUES (?, ?, ?, ?, 'In progress', ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       )
-      .run(id, makeRef(), t, t, d.fullName, d.email, d.phone, d.linkedin, d.experience, t, meta.userAgent.slice(0, 300));
+      .run(id, makeRef(), t, t, d.fullName, d.email, d.phone, d.linkedin, d.social, d.experience, t, meta.userAgent.slice(0, 300));
   } catch (e) {
     if (String(e).includes("UNIQUE") && String(e).includes("email")) throw new DuplicateEmailError();
     throw e;
   }
   return getCandidate(id)!;
+}
+
+/** Where uploaded resumes live: next to the database, so they share its disk (the Railway volume in production). */
+export const RESUME_DIR = path.join(DATA_DIR, "resumes");
+
+/** Saves a resume for a candidate. `file` is the name inside RESUME_DIR; `name` is what the candidate called it. */
+export function saveResume(id: string, bytes: Uint8Array, ext: string, name: string) {
+  mkdirSync(RESUME_DIR, { recursive: true });
+  const file = `${id}.${ext}`;
+  writeFileSync(path.join(RESUME_DIR, file), bytes);
+  db().prepare("UPDATE candidates SET resume_file = ?, resume_name = ? WHERE id = ?").run(file, name.slice(0, 200), id);
 }
 
 export function getCandidate(id: string): Candidate | null {

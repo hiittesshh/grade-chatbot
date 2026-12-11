@@ -5,7 +5,7 @@
  * reload counting, and saves screenshots. Exits non-zero on any failed check.
  */
 import puppeteer from "puppeteer";
-import { mkdirSync } from "node:fs";
+import fs, { mkdirSync } from "node:fs";
 import path from "node:path";
 
 const BASE = process.argv[2] || "http://localhost:3000";
@@ -62,7 +62,7 @@ async function run(width) {
   await page.type("#f-linkedin", "priya");
   await page.click("button[type=submit]");
   await sleep(300);
-  check(await page.evaluate(() => document.getElementById("f-linkedin-err")?.textContent === "Enter your LinkedIn profile link"), `${tag} invalid LinkedIn shows the error`);
+  check(await page.evaluate(() => document.getElementById("f-linkedin-err")?.textContent === "Enter a valid link"), `${tag} invalid LinkedIn shows the error`);
   await page.click("#f-linkedin");
   await page.keyboard.down("Control");
   await page.keyboard.press("KeyA");
@@ -70,6 +70,13 @@ async function run(width) {
   await page.keyboard.press("Backspace");
   await page.type("#f-linkedin", "linkedin.com/in/priya-sharma");
   check(await page.evaluate(() => !document.getElementById("f-linkedin-err")), `${tag} LinkedIn error clears once edited`);
+  await page.type("#f-social", "instagram.com/priya.creates");
+  // Resume: a small PDF, picked through the hidden file input.
+  const resumePath = path.join(OUT, "resume.pdf");
+  fs.writeFileSync(resumePath, "%PDF-1.4\n% e2e resume\n");
+  await (await page.$("#f-resume-file")).uploadFile(resumePath);
+  await sleep(200);
+  check(await page.evaluate(() => /resume\.pdf/.test(document.querySelector(".cv--picked")?.textContent ?? "")), `${tag} picked resume shows its name`);
   await page.click('[role=radio][aria-checked=false]:nth-child(2)'); // "3–5"
   await page.click("#f-canJoinImmediately");
   await page.click("#f-consent");

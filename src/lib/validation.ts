@@ -12,20 +12,23 @@ export const JOIN_TEXT = "I can join immediately";
 export const BEFORE_YOU_START = [
   "Next, you'll have a chat with Grade's AI assistant. Our team reads every conversation.",
   "Stay on this page. Switching tabs or apps is logged. After 3 switches, the next one ends the chat.",
-  "Pasting is turned off, so please type your own answers.",
+  "Pasting is turned off, so please type your own answers. When we ask for a link, you can switch tabs and paste it.",
 ] as const;
 
 /** Longest message a candidate can send, in characters (about 120 words). */
 export const MAX_MESSAGE_CHARS = 800;
 
-export const LINKEDIN_ERROR = "Enter your LinkedIn profile link";
+export const LINKEDIN_ERROR = "Enter a valid link";
+export const SOCIAL_ERROR = "Enter an Instagram, Reddit, YouTube, LinkedIn or Facebook link";
+
+/** Sites accepted for "a brand account you manage". Subdomains (www., m.) count too. */
+export const SOCIAL_SITES = ["instagram.com", "reddit.com", "youtube.com", "youtu.be", "linkedin.com", "facebook.com", "fb.com"] as const;
 
 /**
- * The one LinkedIn rule, used by the server and the details screen.
- * Accepts a linkedin.com (or any *.linkedin.com) address with a path, with or without http(s)://.
- * Returns it as https://www.linkedin.com/<path> (no query, fragment or trailing slash), or null if it isn't one.
+ * Parses a web address typed with or without http(s)://. Returns the URL when its site is one of `sites`
+ * (or a subdomain of one) and it has a path, or null.
  */
-export function normalizeLinkedin(input: string): string | null {
+function parseSiteUrl(input: string, sites: readonly string[]): URL | null {
   const raw = input.trim();
   if (!raw || raw.length > 300 || /\s/.test(raw)) return null;
   let url: URL;
@@ -36,15 +39,72 @@ export function normalizeLinkedin(input: string): string | null {
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   const host = url.hostname.toLowerCase();
-  if (host !== "linkedin.com" && !host.endsWith(".linkedin.com")) return null;
-  const pathname = url.pathname.replace(/\/+$/, "");
-  if (pathname.length < 2) return null;
-  return `https://www.linkedin.com${pathname}`;
+  if (!sites.some((s) => host === s || host.endsWith(`.${s}`))) return null;
+  if (url.pathname.replace(/\/+$/, "").length < 2) return null;
+  return url;
+}
+
+/**
+ * The one LinkedIn rule, used by the server and the details screen.
+ * Returns the address as https://www.linkedin.com/<path> (no query, fragment or trailing slash), or null if it isn't one.
+ */
+export function normalizeLinkedin(input: string): string | null {
+  const url = parseSiteUrl(input, ["linkedin.com"]);
+  return url ? `https://www.linkedin.com${url.pathname.replace(/\/+$/, "")}` : null;
+}
+
+/**
+ * The social account rule: an Instagram, Reddit, YouTube, LinkedIn or Facebook address with a path.
+ * Keeps the query, which some sites need (facebook.com/profile.php?id=…); drops the fragment.
+ */
+export function normalizeSocial(input: string): string | null {
+  const url = parseSiteUrl(input, SOCIAL_SITES);
+  if (!url) return null;
+  return `https://${url.hostname.toLowerCase()}${url.pathname.replace(/\/+$/, "")}${url.search}`;
 }
 
 /** Short form for display, e.g. "linkedin.com/in/priya-sharma". */
 export function shortLinkedin(url: string): string {
-  return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "");
+  return url.replace(/^https?:\/\/(www\.|m\.)?/i, "").replace(/\/+$/, "");
+}
+
+// ---------- Resume ----------
+
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+export const RESUME_ACCEPT = ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+export const RESUME_ERROR = "Upload a PDF or Word file up to 5 MB";
+export const RESUME_MISSING = "Upload your resume";
+export type ResumeKind = "pdf" | "docx" | "doc";
+
+/** What the file really is, from its first bytes (not its name), or null if it isn't a PDF or Word file. */
+export function resumeKind(head: Uint8Array): ResumeKind | null {
+  const starts = (...b: number[]) => b.every((x, i) => head[i] === x);
+  if (starts(0x25, 0x50, 0x44, 0x46)) return "pdf"; // %PDF
+  if (starts(0x50, 0x4b, 0x03, 0x04)) return "docx"; // zip container
+  if (starts(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)) return "doc"; // old Word
+  return null;
+}
+
+/** The details screen's quick check on a picked file, before upload. The server checks the bytes again. */
+export function resumeLooksOk(name: string, size: number): boolean {
+  return /\.(pdf|docx?)$/i.test(name) && size > 0 && size <= RESUME_MAX_BYTES;
+}
+
+// ---------- Links in the chat ----------
+
+/**
+ * True when the interviewer's message asks for a link or proof of work. While that question is open,
+ * tab switches don't count and links can be pasted, so candidates can go and fetch them.
+ */
+export function asksForLink(text: string): boolean {
+  return /\b(links?|url|portfolio|proof of work)\b/i.test(text);
+}
+
+/** True when pasted text is only web addresses (separated by spaces, commas or new lines). */
+export function isOnlyLinks(text: string): boolean {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  if (!parts.length || text.length > 1000) return false;
+  return parts.every((p) => /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?([/?#]\S*)?$/i.test(p));
 }
 
 export const detailsSchema = z.object({
@@ -54,7 +114,7 @@ export const detailsSchema = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/[\s-]/g, "").replace(/^(\+?91)(?=\d{10}$)/, ""))
-    .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter a 10-digit mobile number")),
+    .pipe(z.string().regex(/^[6-9]\d{9}$/, "Enter 10 digits")),
   linkedin: z
     .string()
     .trim()
@@ -63,6 +123,18 @@ export const detailsSchema = z.object({
       const url = normalizeLinkedin(v);
       if (!url) {
         ctx.addIssue({ code: "custom", message: LINKEDIN_ERROR });
+        return z.NEVER;
+      }
+      return url;
+    }),
+  social: z
+    .string()
+    .trim()
+    .max(300, SOCIAL_ERROR)
+    .transform((v, ctx) => {
+      const url = normalizeSocial(v);
+      if (!url) {
+        ctx.addIssue({ code: "custom", message: SOCIAL_ERROR });
         return z.NEVER;
       }
       return url;

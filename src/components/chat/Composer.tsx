@@ -12,11 +12,13 @@ type Props = {
   onSend: () => void;
   busy: boolean;
   pasteNote: boolean;
-  onBlockPaste: (e: { preventDefault: () => void }) => void;
+  onBlockPaste: (e: { preventDefault: () => void; type: string; clipboardData?: DataTransfer | null }) => void;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  /** The open question asks for a link: say that switching tabs and pasting links are fine. */
+  linksOpen?: boolean;
 };
 
-export function Composer({ value, onChange, onSend, busy, pasteNote, onBlockPaste, inputRef }: Props) {
+export function Composer({ value, onChange, onSend, busy, pasteNote, onBlockPaste, inputRef, linksOpen = false }: Props) {
   // Grow with the text up to MAX_HEIGHT.
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -52,7 +54,15 @@ export function Composer({ value, onChange, onSend, busy, pasteNote, onBlockPast
               <circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
               <path d="M3.6 12.4 12.4 3.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
             </svg>
-            Pasting is turned off. Please type your answer in your own words.
+            {linksOpen ? "Only links can be pasted here. Please type the rest in your own words." : "Pasting is turned off. Please type your answer in your own words."}
+          </p>
+        )}
+        {linksOpen && !pasteNote && (
+          <p role="status" className="composer__links arrive" data-links-open>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+              <path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.8.8M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.5 8.8a2.6 2.6 0 0 0 3.7 3.7l.8-.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            You can switch tabs to find your links and paste them here. It won&rsquo;t count as leaving.
           </p>
         )}
         <label htmlFor="reply" className="sr-only">

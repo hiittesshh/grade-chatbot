@@ -83,6 +83,18 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
                   {shortLinkedin(c.linkedin)}
                 </a>
               )}
+              {c.social && (
+                <a href={c.social} target="_blank" rel="noopener noreferrer" className="btn btn--secondary btn--sm" title={`Brand account they manage: ${c.social}`}>
+                  Manages {shortLinkedin(c.social)}
+                </a>
+              )}
+              {c.resumeFile ? (
+                <a href={`/api/admin/resume/${c.id}`} className="btn btn--secondary btn--sm" title={c.resumeName || "Resume"}>
+                  Download resume
+                </a>
+              ) : (
+                <span className="self-center text-sm text-ink-3">No resume uploaded</span>
+              )}
             </div>
           </div>
           <div className="w-full sm:w-auto">

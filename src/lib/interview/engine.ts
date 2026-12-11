@@ -13,6 +13,7 @@ import {
   type Message,
 } from "../db";
 import { applySwitch, ALLOWED_SWITCHES, type SwitchKind } from "../tab-rule";
+import { asksForLink } from "../validation";
 import { INTERVIEWER_SYSTEM, OPENED_MESSAGE, stateNote } from "./prompt";
 import {
   ASIDE_MARKER,
@@ -28,7 +29,7 @@ import {
 
 export type ChatEvent =
   | { type: "delta"; text: string }
-  | { type: "done"; ended: boolean; endedReason: EndedReason | null; topicIndex?: number }
+  | { type: "done"; ended: boolean; endedReason: EndedReason | null; topicIndex?: number; linksOpen?: boolean }
   | { type: "error"; message: string };
 
 /** One reply at a time per chat (this app runs as a single server process). */
@@ -107,7 +108,7 @@ export async function* runTurn(client: AiClient, candidateId: string, text: stri
       // only then do we know whether this message was a free aside.
       updateProgress(candidateId, { candidateMessages: c.candidateMessages + 1 });
     } else if (last?.role === "assistant") {
-      yield { type: "done", ended: false, endedReason: null, topicIndex: c.topicIndex }; // nothing owed
+      yield { type: "done", ended: false, endedReason: null, topicIndex: c.topicIndex, linksOpen: linksOpen(c, messages) }; // nothing owed
       return;
     }
     if (!c.startedAt) updateProgress(candidateId, { startedAt: new Date().toISOString(), aiProvider: client.name });
@@ -201,10 +202,21 @@ export async function* runTurn(client: AiClient, candidateId: string, text: stri
     } else {
       updateProgress(candidateId, { ...asideFields, repliesInTopic: c.repliesInTopic + 1 });
     }
-    yield { type: "done", ended: false, endedReason: null, topicIndex: nextIndex };
+    yield { type: "done", ended: false, endedReason: null, topicIndex: nextIndex, linksOpen: linksOpen(getCandidate(candidateId)!) };
   } finally {
     busy.delete(candidateId);
   }
+}
+
+/**
+ * True while the open question asks for links or proof of work: the wrap-up, or any interviewer message
+ * asking for a link. Then tab switches don't count and links can be pasted, so candidates can fetch them.
+ */
+export function linksOpen(c: Candidate, messages = getMessages(c.id)): boolean {
+  if (c.endedAt) return false;
+  if (TOPICS[c.topicIndex]?.key === "wrapup") return true;
+  const lastSpoken = messages.filter((m) => m.role !== "notice").at(-1);
+  return lastSpoken?.role === "assistant" && asksForLink(lastSpoken.text);
 }
 
 export type SwitchResult = { count: number; allowed: number; notice: string | null; cancelled: boolean; counted: boolean };
@@ -213,7 +225,7 @@ export type SwitchResult = { count: number; allowed: number; notice: string | nu
 export function recordSwitch(candidateId: string, kind: SwitchKind, ms: number | null): SwitchResult | null {
   const c = getCandidate(candidateId);
   if (!c || c.endedAt || !c.startedAt) return null;
-  const v = applySwitch(c.switchCount, kind, ms);
+  const v = applySwitch(c.switchCount, kind, ms, undefined, linksOpen(c));
   addSwitchEvent(candidateId, v.event);
   if (v.event.counted) updateProgress(candidateId, { switchCount: v.count });
   if (v.notice) addMessage(candidateId, "notice", v.notice, TOPICS[c.topicIndex].key);

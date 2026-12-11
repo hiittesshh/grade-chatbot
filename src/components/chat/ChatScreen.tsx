@@ -13,6 +13,7 @@ import { EndCard, type EndedReason } from "./EndCard";
 import { JumpToLatest } from "./JumpToLatest";
 import { ProgressMeter } from "./ProgressMeter";
 import { SwitchMeter } from "./SwitchMeter";
+import { isOnlyLinks } from "@/lib/validation";
 
 type ChatState = {
   firstName: string;
@@ -22,6 +23,8 @@ type ChatState = {
   allowedSwitches: number;
   topicIndex: number;
   topicCount: number;
+  /** The open question asks for a link: tab switches don't count and links can be pasted. */
+  linksOpen?: boolean;
   messages: Msg[];
 };
 type Progress = { firstName: string; topicIndex: number; topicCount: number };
@@ -43,6 +46,7 @@ export function ChatScreen({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [pasteNote, setPasteNote] = useState(false);
+  const [linksOpen, setLinksOpen] = useState(false);
   const [unseen, setUnseen] = useState(false); // a reply arrived while the candidate was reading higher up
   const [progress, setProgress] = useState<Progress>({ firstName: "", topicIndex: 0, topicCount: 0 });
 
@@ -59,6 +63,7 @@ export function ChatScreen({ id }: { id: string }) {
     setEndedReason(s.endedReason);
     setSwitches({ count: s.switchCount, allowed: s.allowedSwitches });
     setProgress({ firstName: s.firstName, topicIndex: s.topicIndex ?? 0, topicCount: s.topicCount ?? 0 });
+    setLinksOpen(Boolean(s.linksOpen) && !s.ended);
   }, []);
 
   const refresh = useCallback(async (): Promise<ChatState | null> => {
@@ -73,6 +78,7 @@ export function ChatScreen({ id }: { id: string }) {
   const turn = useCallback(
     async (text: string | null) => {
       setError(null);
+      setLinksOpen(false); // reopened by the reply if it asks for a link again
       if (text) setMessages((m) => [...m, { id: localId(), role: "candidate", text, createdAt: nowIso() }]);
       setDraft("");
       stick.current = true;
@@ -102,7 +108,7 @@ export function ChatScreen({ id }: { id: string }) {
           buf = lines.pop() ?? "";
           for (const line of lines) {
             if (!line.trim()) continue;
-            const ev = JSON.parse(line) as { type: string; text?: string; ended?: boolean; endedReason?: EndedReason; message?: string; topicIndex?: number };
+            const ev = JSON.parse(line) as { type: string; text?: string; ended?: boolean; endedReason?: EndedReason; message?: string; topicIndex?: number; linksOpen?: boolean };
             if (ev.type === "delta") {
               reply += ev.text ?? "";
               setDraft(reply);
@@ -110,6 +116,7 @@ export function ChatScreen({ id }: { id: string }) {
             } else if (ev.type === "done") {
               finished = true;
               if (typeof ev.topicIndex === "number") setProgress((p) => ({ ...p, topicIndex: ev.topicIndex! }));
+              setLinksOpen(Boolean(ev.linksOpen) && !ev.ended);
               if (reply) {
                 setMessages((m) => [...m, { id: localId(), role: "assistant", text: reply, createdAt: nowIso() }]);
                 if (!stick.current) setUnseen(true);
@@ -217,7 +224,9 @@ export function ChatScreen({ id }: { id: string }) {
     void turn(text);
   }
 
-  function blockPaste(e: { preventDefault: () => void }) {
+  /** Pasting is off, except links while the open question asks for one. */
+  function blockPaste(e: { preventDefault: () => void; type: string; clipboardData?: DataTransfer | null }) {
+    if (linksOpen && e.type === "paste" && isOnlyLinks(e.clipboardData?.getData("text") ?? "")) return;
     e.preventDefault();
     setPasteNote(true);
     void fetch(`/api/interviews/${id}/events`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "paste" }) }).catch(() => {});
@@ -313,7 +322,7 @@ export function ChatScreen({ id }: { id: string }) {
                   <EndCard reason={endedReason} firstName={progress.firstName} />
                 ) : (
                   phase === "ready" && (
-                    <Composer value={input} onChange={setInput} onSend={send} busy={busy} pasteNote={pasteNote} onBlockPaste={blockPaste} inputRef={inputRef} />
+                    <Composer value={input} onChange={setInput} onSend={send} busy={busy} pasteNote={pasteNote} onBlockPaste={blockPaste} inputRef={inputRef} linksOpen={linksOpen && !busy} />
                   )
                 )}
                 {!ended && phase === "ready" && !messages.some((m) => m.role === "candidate") && (

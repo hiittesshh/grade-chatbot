@@ -9,7 +9,11 @@ import type { SwitchEvent } from "./tab-rule";
 import type { CriterionKey } from "./evaluation/rubric";
 import type { TopicKey } from "./interview/script";
 
-export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), "data"));
+/**
+ * Where the database and resumes live. DATA_DIR wins; on Railway with a volume attached, the volume
+ * (RAILWAY_VOLUME_MOUNT_PATH) is the default, so data survives deploys even if DATA_DIR is missing.
+ */
+export const DATA_DIR = path.resolve(process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(process.cwd(), "data"));
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;

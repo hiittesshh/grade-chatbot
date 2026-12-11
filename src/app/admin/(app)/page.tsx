@@ -47,11 +47,22 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">Candidates</h1>
-        <p className="mt-0.5 text-sm text-ink-3">
-          {filtered ? `${rows.length} of ${all.length}` : all.length} candidate{all.length === 1 ? "" : "s"}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Candidates</h1>
+          <p className="mt-0.5 text-sm text-ink-3">
+            {filtered ? `${rows.length} of ${all.length}` : all.length} candidate{all.length === 1 ? "" : "s"}
+          </p>
+        </div>
+        {/* Plain links: the browser downloads the file. Both include every candidate, whatever the filter. */}
+        <div className="flex flex-wrap gap-2">
+          <a href="/api/admin/export/csv" className="btn btn--secondary btn--sm" title="Every candidate with scores, notes and the full chat, for Excel or Sheets">
+            Export CSV
+          </a>
+          <a href="/api/admin/export/backup" className="btn btn--secondary btn--sm" title="The whole database as one file, to keep or restore from">
+            Download full backup
+          </a>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by stage">

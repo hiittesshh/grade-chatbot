@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cx } from "./util";
 
 const ITEMS = [
+  { href: "/admin/pipeline", label: "Pipeline", match: (p: string) => p.startsWith("/admin/pipeline") },
   { href: "/admin", label: "Candidates", match: (p: string) => p === "/admin" || p.startsWith("/admin/candidates") },
 ];
 

@@ -71,6 +71,7 @@ const score = z.coerce.number().int().min(1).max(4);
 function refresh(id: string) {
   revalidatePath(`/admin/candidates/${id}`);
   revalidatePath("/admin");
+  revalidatePath("/admin/pipeline");
 }
 
 export async function saveScoreAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -113,7 +114,28 @@ export async function changeStatusAction(_prev: ActionState, formData: FormData)
   return { ok: true, message: `Moved to ${status}.`, nonce: Date.now() };
 }
 
-const noteSchema = z.string().trim().min(1, "Write a note first.").max(2000, "Notes can be up to 2000 characters.");
+const moveSchema = z.object({
+  id: idSchema,
+  to: z.enum(HR_STATUSES as [string, ...string[]]),
+  reason: z.string().trim().max(300),
+});
+
+/** Called by the pipeline board when a card is dropped or moved from its menu. */
+export async function moveStageAction(candidateId: string, to: string, reason = ""): Promise<ActionState> {
+  const session = await requireSession();
+  const parsed = moveSchema.safeParse({ id: candidateId, to, reason });
+  if (!parsed.success) return { error: "That stage isn't one of the pipeline stages." };
+  const c = getCandidate(parsed.data.id);
+  if (!c) return { error: "Candidate not found." };
+  if (!c.endedAt) return { error: `${c.fullName} hasn't finished the chat yet.` };
+  if (parsed.data.to === "Rejected" && !parsed.data.reason) return { error: "Add a one-line reason to reject." };
+
+  setStatus(c.id, parsed.data.to as (typeof HR_STATUSES)[number], session.reviewer, parsed.data.reason);
+  refresh(c.id);
+  return { ok: true, message: `${c.fullName} moved to ${parsed.data.to}.`, nonce: Date.now() };
+}
+
+const noteSchema =z.string().trim().min(1, "Write a note first.").max(2000, "Notes can be up to 2000 characters.");
 
 export async function addNoteAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const session = await requireSession();

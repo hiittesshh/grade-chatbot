@@ -1,9 +1,9 @@
 import "server-only";
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Status } from "./statuses";
+import { LEGACY_STATUS, type Status } from "./statuses";
 import type { Details } from "./validation";
 import type { SwitchEvent } from "./tab-rule";
 import type { CriterionKey } from "./evaluation/rubric";
@@ -125,11 +125,71 @@ const ADDED_COLUMNS: [string, string][] = [
   ["resume_name", "TEXT NOT NULL DEFAULT ''"],
 ];
 
+/**
+ * Real candidates can never be deleted, by this app or by anyone running SQL on the file.
+ * Only test data (emails at example.com) can be removed. Their chats are covered too.
+ */
+const KEEP_CANDIDATES = `
+CREATE TRIGGER IF NOT EXISTS keep_candidates BEFORE DELETE ON candidates
+WHEN OLD.email NOT LIKE '%@example.com'
+BEGIN SELECT RAISE(ABORT, 'Candidates are never deleted. Move them to Rejected instead.'); END;
+
+CREATE TRIGGER IF NOT EXISTS keep_messages BEFORE DELETE ON messages
+WHEN (SELECT email FROM candidates WHERE id = OLD.candidate_id) NOT LIKE '%@example.com'
+BEGIN SELECT RAISE(ABORT, 'Chat messages are never deleted.'); END;
+`;
+
 function migrate(db: DatabaseSync) {
   const have = new Set((db.prepare("PRAGMA table_info(candidates)").all() as { name: string }[]).map((r) => r.name));
   for (const [name, def] of ADDED_COLUMNS) {
     if (!have.has(name)) db.exec(`ALTER TABLE candidates ADD COLUMN ${name} ${def}`);
   }
+  // Old stage names become their pipeline stage. History keeps the words used at the time.
+  const rename = db.prepare("UPDATE candidates SET status = ? WHERE status = ?");
+  for (const [from, to] of Object.entries(LEGACY_STATUS)) rename.run(to, from);
+}
+
+// ---------- Automatic backups ----------
+
+export const BACKUP_DIR = path.join(DATA_DIR, "backups");
+const BACKUP_EVERY_MS = 6 * 3600_000;
+const BACKUPS_KEPT = 28; // one week at four a day
+
+/** Copies the database to DATA_DIR/backups/auto-<time>.db and keeps the newest 28. */
+export function backupNow(): string {
+  mkdirSync(BACKUP_DIR, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  const file = path.join(BACKUP_DIR, `auto-${stamp}.db`);
+  rmSync(file, { force: true }); // VACUUM INTO refuses to overwrite
+  db().prepare("VACUUM INTO ?").run(file);
+  const autos = readdirSync(BACKUP_DIR).filter((f) => /^auto-.*\.db$/.test(f)).sort();
+  for (const old of autos.slice(0, Math.max(0, autos.length - BACKUPS_KEPT))) rmSync(path.join(BACKUP_DIR, old), { force: true });
+  return file;
+}
+
+/** The newest automatic backup's time, or null if there is none yet. */
+export function lastBackupAt(): Date | null {
+  try {
+    const autos = readdirSync(BACKUP_DIR).filter((f) => /^auto-.*\.db$/.test(f)).sort();
+    const newest = autos.at(-1);
+    return newest ? statSync(path.join(BACKUP_DIR, newest)).mtime : null;
+  } catch {
+    return null;
+  }
+}
+
+function scheduleBackups(file: string) {
+  if (file === ":memory:" || process.env.VITEST || process.env.NODE_ENV === "test") return;
+  const run = () => {
+    try {
+      const last = lastBackupAt();
+      if (!last || Date.now() - last.getTime() >= BACKUP_EVERY_MS - 60_000) backupNow();
+    } catch (e) {
+      console.error("Automatic backup failed:", e);
+    }
+  };
+  setTimeout(run, 5_000).unref();
+  setInterval(run, 30 * 60_000).unref();
 }
 
 function open(): DatabaseSync {
@@ -138,6 +198,8 @@ function open(): DatabaseSync {
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
   migrate(db);
+  db.exec(KEEP_CANDIDATES);
+  scheduleBackups(file);
   return db;
 }
 
@@ -460,6 +522,19 @@ export function setStatus(candidateId: string, to: Status, changedBy: string, re
   db()
     .prepare("INSERT INTO history (id, candidate_id, from_status, to_status, changed_by, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .run(randomUUID(), candidateId, c.status, to, changedBy, reason, now());
+}
+
+/** Every stage change for every candidate, oldest first. For the pipeline and funnel. */
+export function listAllHistory(): (HistoryRow & { candidateId: string })[] {
+  return (db().prepare("SELECT * FROM history ORDER BY created_at ASC").all() as Row[]).map((r) => ({
+    id: r.id as string,
+    candidateId: r.candidate_id as string,
+    fromStatus: (r.from_status as Status) ?? null,
+    toStatus: r.to_status as Status,
+    changedBy: r.changed_by as string,
+    reason: r.reason as string,
+    createdAt: r.created_at as string,
+  }));
 }
 
 export function getHistory(candidateId: string): HistoryRow[] {

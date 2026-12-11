@@ -50,8 +50,8 @@ export function StatusControls({ candidateId, current }: { candidateId: string; 
         ) : (
           <>
             {early && (
-              <Button type="button" size="sm" onClick={() => setNext("Shortlisted")}>
-                Shortlist
+              <Button type="button" size="sm" onClick={() => setNext("Screening call done")}>
+                Screening call done
               </Button>
             )}
             {current !== "Rejected" && (

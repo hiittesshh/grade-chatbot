@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createCandidate, getCandidate, getMessages, resetDbForTests, updateProgress } from "@/lib/db";
+import { addMessage, createCandidate, getCandidate, getMessages, resetDbForTests, updateProgress } from "@/lib/db";
 import { extractMessage, openPage, recordSwitch, runTurn, toTurns, type ChatEvent } from "@/lib/interview/engine";
 import { HURRY_AFTER_MS, MAX_CANDIDATE_MESSAGES, TOPICS } from "@/lib/interview/script";
 import { stateNote } from "@/lib/interview/prompt";
@@ -100,10 +100,7 @@ describe("interview engine", () => {
   it("refuses a candidate message while a reply is owed, and after the chat ends", async () => {
     await expect(turn(fake, id, "hello?")).rejects.toThrow(); // no greeting yet
     await turn(fake, id, null);
-    recordSwitch(id, "away", 5000);
-    recordSwitch(id, "away", 5000);
-    recordSwitch(id, "away", 5000);
-    recordSwitch(id, "away", 5000);
+    updateProgress(id, { endedAt: new Date().toISOString(), endedReason: "completed" });
     await expect(turn(fake, id, "still here")).rejects.toThrow(/ended/);
   });
 
@@ -151,15 +148,15 @@ describe("interview engine", () => {
 });
 
 describe("tab switches on the server", () => {
-  it("logs short absences without counting, writes notices, and cancels on the 4th", async () => {
+  it("records switches for HR only: no notices in the chat, and the chat never ends", async () => {
     await turn(fake, id, null);
-    expect(recordSwitch(id, "away", 1500)).toMatchObject({ counted: false, count: 0, notice: null });
-    for (let i = 1; i <= 3; i++) expect(recordSwitch(id, "away", 3000)).toMatchObject({ count: i, cancelled: false });
-    expect(recordSwitch(id, "away", 3000)).toMatchObject({ count: 4, cancelled: true });
+    expect(recordSwitch(id, "away", 1500)).toEqual({ counted: false, count: 0 });
+    for (let i = 1; i <= 6; i++) expect(recordSwitch(id, "away", 3000)).toEqual({ counted: true, count: i });
     const c = getCandidate(id)!;
-    expect(c.status).toBe("Cancelled: tab switching");
-    expect(c.endedReason).toBe("tab_switching");
-    expect(getMessages(id).filter((m) => m.role === "notice")).toHaveLength(4);
+    expect(c.switchCount).toBe(6);
+    expect(c.endedAt).toBeNull();
+    expect(c.status).toBe("In progress");
+    expect(getMessages(id).filter((m) => m.role === "notice")).toHaveLength(0);
   });
 
   it("counts a reload as one switch; the first page and repeated reports don't count", async () => {
@@ -170,9 +167,9 @@ describe("tab switches on the server", () => {
     expect(getCandidate(id)!.switchCount).toBe(1);
   });
 
-  it("notices aren't sent to the AI", async () => {
+  it("older notices in a chat aren't sent to the AI", async () => {
     await turn(fake, id, null);
-    recordSwitch(id, "away", 3000);
+    addMessage(id, "notice", "You left this page for 3 seconds. That's 1 of 3.", "warmup");
     const turns = toTurns(getMessages(id));
     expect(turns.some((t) => t.text.includes("left this page"))).toBe(false);
   });

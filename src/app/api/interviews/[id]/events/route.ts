@@ -1,8 +1,7 @@
-import { after, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { getCandidate } from "@/lib/db";
 import { openPage, recordPaste, recordSwitch } from "@/lib/interview/engine";
-import { runEvaluation } from "@/lib/evaluation/run";
 
 export const runtime = "nodejs";
 
@@ -12,7 +11,10 @@ const eventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("paste") }),
 ]);
 
-/** Page opens, time away from the page, and paste attempts. The server applies the tab-switch rule. */
+/**
+ * Page opens, time away from the page, and paste attempts. All are recorded for HR only:
+ * the reply never tells the candidate whether a switch counted.
+ */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/interviews/[id]/events">) {
   const { id } = await ctx.params;
   if (!getCandidate(id)) return Response.json({ error: "Chat not found" }, { status: 404 });
@@ -20,15 +22,8 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/intervi
   if (!parsed.success) return Response.json({ error: "Invalid event" }, { status: 400 });
 
   const ev = parsed.data;
-  if (ev.type === "paste") {
-    recordPaste(id);
-    return Response.json({ ok: true });
-  }
-  const result = ev.type === "open" ? openPage(id, ev.pageId) : recordSwitch(id, "away", ev.ms);
-  if (result?.cancelled) {
-    after(async () => {
-      await runEvaluation(id);
-    });
-  }
-  return Response.json({ ok: true, switch: result });
+  if (ev.type === "paste") recordPaste(id);
+  else if (ev.type === "open") openPage(id, ev.pageId);
+  else recordSwitch(id, "away", ev.ms);
+  return Response.json({ ok: true });
 }

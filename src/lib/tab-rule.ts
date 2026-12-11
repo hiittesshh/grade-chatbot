@@ -1,13 +1,14 @@
 /**
  * The tab-switch rule, as pure functions so the server applies it and tests prove it.
  *
+ * Switches are recorded for HR only. The candidate is told before the chat that switching is
+ * recorded, but never sees a counter or a warning, and a switch never ends the chat.
  * - Away for 2 seconds or more counts as a switch. Under 2 seconds is logged but not counted.
  * - Coming back after closing or reloading the page counts as one switch (we can't see the gap).
- * - 3 counted switches are allowed; the 4th ends the chat.
+ * - While the interviewer is asking for a link, switches are logged but not counted.
  */
 
 export const GRACE_MS = 2000;
-export const ALLOWED_SWITCHES = 3;
 
 export type SwitchKind = "away" | "reopen";
 
@@ -23,20 +24,11 @@ export type SwitchVerdict = {
   event: SwitchEvent;
   /** Counted switches so far, including this one. */
   count: number;
-  /** True when this switch is the one that ends the chat. */
-  cancels: boolean;
-  /** Text for the in-chat notice, or null when nothing should be shown. */
-  notice: string | null;
 };
 
 export function isCounted(kind: SwitchKind, ms: number | null): boolean {
   if (kind === "reopen") return true;
   return typeof ms === "number" && ms >= GRACE_MS;
-}
-
-function seconds(ms: number): string {
-  const s = Math.round(ms / 1000);
-  return s === 1 ? "1 second" : `${s} seconds`;
 }
 
 /**
@@ -54,14 +46,11 @@ export function applySwitch(
   const safeMs = typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? Math.round(ms) : null;
   const counted = !free && isCounted(kind, safeMs);
   const event: SwitchEvent = { at, kind, ms: kind === "reopen" ? null : safeMs, counted };
-  if (!counted) return { event, count: priorCount, cancels: false, notice: null };
+  return { event, count: counted ? priorCount + 1 : priorCount };
+}
 
-  const count = priorCount + 1;
-  const cancels = count > ALLOWED_SWITCHES;
-  const what = kind === "reopen" ? "You closed or reloaded this page" : `You left this page for ${seconds(safeMs ?? 0)}`;
-  let notice: string;
-  if (cancels) notice = "This chat has ended because you left the page more than 3 times. Thanks for your time.";
-  else if (count === ALLOWED_SWITCHES) notice = `${what}. That's 3 of 3. Leaving again will end the chat.`;
-  else notice = `${what}. That's ${count} of 3.`;
-  return { event, count, cancels, notice };
+/** Why a logged switch wasn't counted, for the HR view. */
+export function notCountedReason(e: SwitchEvent): string {
+  if (e.kind === "away" && typeof e.ms === "number" && e.ms < GRACE_MS) return "under 2s";
+  return "while fetching a link";
 }

@@ -7,6 +7,7 @@
 import puppeteer from "puppeteer";
 import fs, { mkdirSync } from "node:fs";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const BASE = process.argv[2] || "http://localhost:3000";
 const OUT = process.argv[3] || "e2e-shots";
@@ -19,6 +20,17 @@ const check = (ok, what) => {
   if (!ok) failures.push(what);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Counted tab switches for this chat, read straight from the database (the candidate's page never shows it). */
+async function switchCount(page) {
+  const id = page.url().split("/chat/")[1];
+  const db = new DatabaseSync(path.resolve("data/grade.db"), { readOnly: true });
+  try {
+    return db.prepare("SELECT switch_count AS n FROM candidates WHERE id = ?").get(id)?.n;
+  } finally {
+    db.close();
+  }
+}
 
 async function fits(page) {
   return page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
@@ -120,16 +132,15 @@ async function run(width) {
     await sleep(800); // under 2 seconds: not counted
     await page.bringToFront();
     await sleep(600);
-    const switches = () => page.evaluate(() => [...document.querySelectorAll("[data-switches]")].find((el) => el.offsetParent !== null)?.getAttribute("data-switches"));
-    check((await switches()) === "0", `${tag} a short switch is not counted`);
+    check((await switchCount(page)) === 0, `${tag} a short switch is not counted`);
     await other.bringToFront();
     await sleep(2600); // counted
     await page.bringToFront();
-    await page.waitForFunction(() => [...document.querySelectorAll("[data-switches]")].some((el) => el.getAttribute("data-switches") === "1"), { timeout: 5000 }).catch(() => {});
-    check((await switches()) === "1", `${tag} a 2.6s switch is counted`);
-    check(await page.evaluate(() => /You left this page for \d+ seconds?\. That's 1 of 3/.test(document.body.innerText)), `${tag} switch notice shown in chat`);
+    await sleep(800);
+    check((await switchCount(page)) === 1, `${tag} a 2.6s switch is recorded for HR`);
+    check(await page.evaluate(() => !/left this page|of 3/i.test(document.body.innerText) && !document.querySelector("[data-switches]")), `${tag} the candidate sees no switch counter or notice`);
     await other.close();
-    await shot("4-switch-notice");
+    await shot("4-after-switch");
   }
 
   // 6. Reload counts as one switch and resumes the chat
@@ -138,7 +149,8 @@ async function run(width) {
   await waitIdle(page);
   const after = await page.evaluate(() => document.querySelectorAll("[role=log] > *").length);
   check(after >= before, `${tag} chat resumes after reload (${before} -> ${after} items)`);
-  check(await page.evaluate(() => /closed or reloaded this page/.test(document.body.innerText)), `${tag} reload counted as a switch`);
+  check((await switchCount(page)) >= 1, `${tag} reload recorded as a switch for HR`);
+  check(await page.evaluate(() => !/closed or reloaded this page/.test(document.body.innerText)), `${tag} no reload notice shown`);
   await shot("5-after-reload");
 
   // 7. Finish the chat

@@ -80,7 +80,7 @@ export function scorerPrompt(c: Candidate, messages: Message[]): string {
     c.endedReason === "completed"
       ? "The chat was completed."
       : c.endedReason === "tab_switching"
-        ? "The chat ended early: the candidate left the page more than 3 times."
+        ? "The chat ended early because the candidate left the page too often (an older rule)."
         : c.endedReason === "left_early"
           ? "The chat ended early: the candidate chose to stop."
           : c.endedReason === "message_limit"

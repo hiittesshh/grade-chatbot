@@ -7,6 +7,7 @@ import { systemFlags, type StoredEvaluation } from "@/lib/evaluation/evaluate";
 import { REVIEWER_GUIDE, weightedScore } from "@/lib/evaluation/rubric";
 import { averageScores, hasLinks } from "@/lib/admin-view";
 import { shortLinkedin } from "@/lib/validation";
+import { notCountedReason } from "@/lib/tab-rule";
 import { AiDraft } from "@/components/admin/ai-draft";
 import { StatusBadge } from "@/components/admin/bits";
 import { More } from "@/components/admin/more";
@@ -144,7 +145,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
                           <td className="py-1.5 pr-3 text-ink">{s.kind === "away" ? "Left the page" : "Closed or reloaded"}</td>
                           <td className="py-1.5 pr-3 tabular-nums text-ink-2">{s.kind === "away" ? fmtMs(s.ms) : "Unknown"}</td>
                           <td className={s.counted ? "py-1.5 font-medium text-ink" : "py-1.5 text-ink-3"}>
-                            {s.counted ? "Counted" : "Not counted (under 2s)"}
+                            {s.counted ? "Counted" : `Not counted (${notCountedReason(s)})`}
                           </td>
                         </tr>
                       ))}

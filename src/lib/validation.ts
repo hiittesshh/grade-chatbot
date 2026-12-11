@@ -11,7 +11,7 @@ export const JOIN_TEXT = "I can join immediately";
 
 export const BEFORE_YOU_START = [
   "Next, you'll have a chat with Grade's AI assistant. Our team reads every conversation.",
-  "Stay on this page. Switching tabs or apps is logged. After 3 switches, the next one ends the chat.",
+  "Please stay on this page during the chat. Switching tabs or apps is recorded and shared with our team.",
   "Pasting is turned off, so please type your own answers. When we ask for a link, you can switch tabs and paste it.",
 ] as const;
 

@@ -62,7 +62,7 @@ export function Composer({ value, onChange, onSend, busy, pasteNote, onBlockPast
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
               <path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.8.8M9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.5 8.8a2.6 2.6 0 0 0 3.7 3.7l.8-.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
-            You can switch tabs to find your links and paste them here. It won&rsquo;t count as leaving.
+            Feel free to switch tabs to find your links, then paste them here.
           </p>
         )}
         <label htmlFor="reply" className="sr-only">

@@ -242,7 +242,7 @@
 
   /* Phones: the header keeps the dots and pips; the words stay for screen readers. */
   @media (max-width: 479px) {
-    .calm .progress__text, .calm .switchmeter__n { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .calm .progress__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .calm .chat-top__right { gap: 1rem; }
   }
 
@@ -315,19 +315,6 @@
   .calm .progress__text { margin: 0; white-space: nowrap; font-size: 0.875rem; font-weight: 500; color: var(--color-ink-2); font-variant-numeric: tabular-nums; }
 
   /* Tab-switch meter */
-  .calm .switchmeter__row { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; cursor: help; font-size: 0.8125rem; line-height: 1; color: var(--color-muted); }
-  .calm .switchmeter__row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: 4px; }
-  @media (max-width: 639px) { .calm .switchmeter__title { display: none; } }
-  .calm .switchmeter__pips { display: inline-flex; gap: 4px; }
-  .calm .switchmeter__pip { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--color-line-strong); background: transparent; transition: background-color 300ms ease, border-color 300ms ease; }
-  .calm .switchmeter__pip[data-on] { background: var(--color-ink-2); border-color: var(--color-ink-2); }
-  .calm .switchmeter[data-level="caution"] .switchmeter__pip[data-on] { background: var(--color-caution); border-color: var(--color-caution); }
-  .calm .switchmeter[data-level="error"] .switchmeter__pip[data-on] { background: var(--color-error); border-color: var(--color-error); }
-  .calm .switchmeter__n { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .calm .switchmeter[data-level="caution"] .switchmeter__n { color: #4d3500; font-weight: 500; }
-  .calm .switchmeter[data-level="error"] .switchmeter__n { color: var(--color-error); font-weight: 500; }
-  .calm .switchmeter__tip { position: absolute; right: 0; top: calc(100% + 0.6rem); z-index: 30; width: min(17rem, 78vw); padding: 0.6rem 0.8rem; border-radius: 12px; background: var(--color-ink); color: #fff; font-size: 0.8125rem; line-height: 1.45; text-align: left; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease, visibility 200ms; }
-  .calm .switchmeter__row:hover .switchmeter__tip, .calm .switchmeter__row:focus-visible .switchmeter__tip { opacity: 1; visibility: visible; }
 
   /* Jump to latest */
   .calm .jump { position: absolute; left: 50%; bottom: 1rem; z-index: 10; translate: -50% 0; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0 0.95rem; border: 0; border-radius: 999px; background: var(--color-ink); color: #fff; font: 500 0.875rem / 1 var(--font-body); cursor: pointer; box-shadow: 0 6px 18px -6px rgb(16 37 33 / 0.4); }

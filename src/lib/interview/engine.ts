@@ -12,7 +12,7 @@ import {
   type EndedReason,
   type Message,
 } from "../db";
-import { applySwitch, ALLOWED_SWITCHES, type SwitchKind } from "../tab-rule";
+import { applySwitch, type SwitchKind } from "../tab-rule";
 import { asksForLink } from "../validation";
 import { INTERVIEWER_SYSTEM, OPENED_MESSAGE, stateNote } from "./prompt";
 import {
@@ -219,18 +219,19 @@ export function linksOpen(c: Candidate, messages = getMessages(c.id)): boolean {
   return lastSpoken?.role === "assistant" && asksForLink(lastSpoken.text);
 }
 
-export type SwitchResult = { count: number; allowed: number; notice: string | null; cancelled: boolean; counted: boolean };
+export type SwitchResult = { count: number; counted: boolean };
 
-/** Applies the tab-switch rule on the server. Notices are saved into the chat so they survive a reload. */
+/**
+ * Records a tab switch for HR. The candidate is never shown a count or a warning,
+ * and a switch never ends the chat.
+ */
 export function recordSwitch(candidateId: string, kind: SwitchKind, ms: number | null): SwitchResult | null {
   const c = getCandidate(candidateId);
   if (!c || c.endedAt || !c.startedAt) return null;
   const v = applySwitch(c.switchCount, kind, ms, undefined, linksOpen(c));
   addSwitchEvent(candidateId, v.event);
   if (v.event.counted) updateProgress(candidateId, { switchCount: v.count });
-  if (v.notice) addMessage(candidateId, "notice", v.notice, TOPICS[c.topicIndex].key);
-  if (v.cancels) endChat(c, "tab_switching");
-  return { count: v.count, allowed: ALLOWED_SWITCHES, notice: v.notice, cancelled: v.cancels, counted: v.event.counted };
+  return { count: v.count, counted: v.event.counted };
 }
 
 /** Called when a chat page loads. A new page after the first one means they closed or reloaded: one switch. */

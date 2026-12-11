@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySwitch, isCounted } from "@/lib/tab-rule";
+import { applySwitch, isCounted, notCountedReason } from "@/lib/tab-rule";
 import { recommend, weightedScore } from "@/lib/evaluation/rubric";
 import { quoteAppears } from "@/lib/evaluation/evaluate";
 import { asksForLink, detailsSchema, isOnlyLinks, normalizeSocial, resumeKind, resumeLooksOk } from "@/lib/validation";
@@ -8,24 +8,25 @@ describe("tab-switch rule", () => {
   it("doesn't count an absence under 2 seconds, counts 2 seconds or more", () => {
     expect(isCounted("away", 1999)).toBe(false);
     expect(isCounted("away", 2000)).toBe(true);
-    expect(applySwitch(0, "away", 1900)).toMatchObject({ count: 0, cancels: false, notice: null, event: { counted: false } });
+    expect(applySwitch(0, "away", 1900)).toMatchObject({ count: 0, event: { counted: false } });
   });
 
   it("counts a reopen as one switch", () => {
-    expect(applySwitch(1, "reopen", null)).toMatchObject({ count: 2, cancels: false, event: { counted: true, ms: null } });
+    expect(applySwitch(1, "reopen", null)).toMatchObject({ count: 2, event: { counted: true, ms: null } });
   });
 
-  it("warns on the 3rd and ends the chat on the 4th", () => {
-    expect(applySwitch(0, "away", 14_000).notice).toBe("You left this page for 14 seconds. That's 1 of 3.");
-    expect(applySwitch(2, "away", 5000).notice).toMatch(/3 of 3\. Leaving again will end the chat/);
-    const fourth = applySwitch(3, "away", 5000);
-    expect(fourth.cancels).toBe(true);
-    expect(fourth.notice).toMatch(/This chat has ended/);
+  it("keeps counting with no limit, no warning and no ending", () => {
+    const tenth = applySwitch(9, "away", 14_000);
+    expect(tenth).toEqual({ count: 10, event: expect.objectContaining({ counted: true, ms: 14_000 }) });
+    expect(Object.keys(tenth).sort()).toEqual(["count", "event"]); // nothing for the candidate to see
   });
 
   it("logs but never counts a switch while a link is being asked for", () => {
-    expect(applySwitch(3, "away", 60_000, undefined, true)).toMatchObject({ count: 3, cancels: false, notice: null, event: { counted: false, ms: 60_000 } });
+    const free = applySwitch(3, "away", 60_000, undefined, true);
+    expect(free).toMatchObject({ count: 3, event: { counted: false, ms: 60_000 } });
     expect(applySwitch(1, "reopen", null, undefined, true)).toMatchObject({ count: 1, event: { counted: false } });
+    expect(notCountedReason(free.event)).toBe("while fetching a link");
+    expect(notCountedReason(applySwitch(0, "away", 900).event)).toBe("under 2s");
   });
 });
 

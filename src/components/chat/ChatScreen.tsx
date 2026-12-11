@@ -12,15 +12,12 @@ import { Composer } from "./Composer";
 import { EndCard, type EndedReason } from "./EndCard";
 import { JumpToLatest } from "./JumpToLatest";
 import { ProgressMeter } from "./ProgressMeter";
-import { SwitchMeter } from "./SwitchMeter";
 import { isOnlyLinks } from "@/lib/validation";
 
 type ChatState = {
   firstName: string;
   ended: boolean;
   endedReason: EndedReason;
-  switchCount: number;
-  allowedSwitches: number;
   topicIndex: number;
   topicCount: number;
   /** The open question asks for a link: tab switches don't count and links can be pasted. */
@@ -28,7 +25,6 @@ type ChatState = {
   messages: Msg[];
 };
 type Progress = { firstName: string; topicIndex: number; topicCount: number };
-type SwitchResult = { count: number; allowed: number; notice: string | null; cancelled: boolean } | null;
 
 /** Past this many characters the spotlight message is set smaller, so long answers stay calm to read. */
 const LONG_CHARS = 220;
@@ -42,7 +38,6 @@ export function ChatScreen({ id }: { id: string }) {
   const [draft, setDraft] = useState<string | null>(null); // the reply streaming in; "" = typing indicator
   const [ended, setEnded] = useState(false);
   const [endedReason, setEndedReason] = useState<EndedReason>(null);
-  const [switches, setSwitches] = useState({ count: 0, allowed: 3 });
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [pasteNote, setPasteNote] = useState(false);
@@ -61,7 +56,6 @@ export function ChatScreen({ id }: { id: string }) {
     setMessages(s.messages);
     setEnded(s.ended);
     setEndedReason(s.endedReason);
-    setSwitches({ count: s.switchCount, allowed: s.allowedSwitches });
     setProgress({ firstName: s.firstName, topicIndex: s.topicIndex ?? 0, topicCount: s.topicCount ?? 0 });
     setLinksOpen(Boolean(s.linksOpen) && !s.ended);
   }, []);
@@ -145,7 +139,7 @@ export function ChatScreen({ id }: { id: string }) {
     [id, refresh],
   );
 
-  // Load the chat, register this page (a reload counts as one switch), then open the chat if needed.
+  // Load the chat, register this page (a reload is recorded for HR), then open the chat if needed.
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
@@ -159,20 +153,11 @@ export function ChatScreen({ id }: { id: string }) {
       const owed = !s.ended && !s.messages.some((m) => m.role !== "notice");
       if (owed) setDraft(""); // typing dots at once, so the chat never looks idle before the greeting
       setPhase("ready");
-      const ev = await fetch(`/api/interviews/${id}/events`, {
+      void fetch(`/api/interviews/${id}/events`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type: "open", pageId: pageId.current }),
-      })
-        .then((r) => r.json() as Promise<{ switch?: SwitchResult }>)
-        .catch(() => null);
-      if (ev?.switch) {
-        const latest = await refresh();
-        if (latest?.ended) {
-          setDraft(null);
-          return;
-        }
-      }
+      }).catch(() => {});
       if (s.ended) return;
       const spoken = s.messages.filter((m) => m.role !== "notice");
       if (spoken.length === 0) void turn(null);
@@ -180,30 +165,14 @@ export function ChatScreen({ id }: { id: string }) {
     })();
   }, [id, refresh, turn]);
 
-  // Time away from the page: the server applies the rule and may end the chat.
+  // Time away from the page: recorded for HR only. Nothing changes on the candidate's screen.
   useAwayWatch(phase === "ready" && !ended, (ms) => {
     void fetch(`/api/interviews/${id}/events`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "away", ms: Math.round(ms) }),
       keepalive: true,
-    })
-      .then((r) => r.json() as Promise<{ switch?: SwitchResult }>)
-      .then((r) => {
-        const sw = r.switch;
-        if (!sw) return;
-        setSwitches({ count: sw.count, allowed: sw.allowed });
-        if (sw.notice) {
-          stick.current = true;
-          setMessages((m) => [...m, { id: localId(), role: "notice", text: sw.notice!, createdAt: nowIso() }]);
-        }
-        if (sw.cancelled) {
-          setEnded(true);
-          setEndedReason("tab_switching");
-          setDraft(null);
-        }
-      })
-      .catch(() => {});
+    }).catch(() => {});
   });
 
   // Keep the newest message in view unless the candidate scrolled up to reread.
@@ -251,7 +220,7 @@ export function ChatScreen({ id }: { id: string }) {
 
   if (phase === "missing") {
     return (
-      <Shell switches={null} progress={null} ended={false}>
+      <Shell progress={null} ended={false}>
         <div className="m-auto max-w-md px-6 py-16 text-center">
           <h1 className="display text-[2.25rem] text-ink">We couldn’t find this chat</h1>
           <p className="mt-3 text-ink-2">The link may be incomplete. You can start again from the beginning.</p>
@@ -264,7 +233,7 @@ export function ChatScreen({ id }: { id: string }) {
   }
 
   return (
-    <Shell switches={phase === "ready" ? switches : null} progress={phase === "ready" ? progress : null} ended={ended}>
+    <Shell progress={phase === "ready" ? progress : null} ended={ended}>
       <div className="relative flex min-h-0 flex-1">
         <div
           ref={scroller}
@@ -342,12 +311,10 @@ export function ChatScreen({ id }: { id: string }) {
   );
 }
 
-type Switches = { count: number; allowed: number };
-
 // Neutral reassurance only: never what each part of the chat is about or what we look for.
 const GOOD_TO_KNOW = ["No right or wrong answers", "Simple English is perfect", "Not sure? Just say so"] as const;
 
-function Shell({ switches, progress, ended, children }: { switches: Switches | null; progress: Progress | null; ended: boolean; children: React.ReactNode }) {
+function Shell({ progress, ended, children }: { progress: Progress | null; ended: boolean; children: React.ReactNode }) {
   const count = progress?.topicCount ?? 0;
   return (
     <div className="calm spot h-dvh min-h-0! overflow-hidden" data-theme="calm">
@@ -355,7 +322,6 @@ function Shell({ switches, progress, ended, children }: { switches: Switches | n
         <Wordmark />
         <div className="chat-top__right">
           {progress && count > 0 && <ProgressMeter count={count} index={progress.topicIndex} ended={ended} />}
-          {switches && <SwitchMeter count={switches.count} allowed={switches.allowed} />}
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>

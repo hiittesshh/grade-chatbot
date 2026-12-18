@@ -161,8 +161,23 @@ def test_label_posts_mocked():
     posts = [Post("1", "2026-12-01", "SIP explained"), Post("2", "2026-12-02", "Buy my course"),
              Post("3", "2026-12-03", "Retweet of @SEBI_India")]
     c = FakeClient(json.dumps({"labels": ["educational", "promotional", "bogus"],
-                               "credibility_signals": ["reposted SEBI_India"]}))
+                               "credibility_signals": ["reposted SEBI_India"],
+                               "content_quality": 4, "finance_relevance": 3, "credibility": 2, "reason": "ok"}))
     r = label_posts(posts, c)
     assert r["mix"] == {"educational": 0.3333, "other": 0.3333, "promotional": 0.3333}
-    assert r["credibility_signals"] == ["reposted SEBI_India"]
+    assert r["credibility_signals"] == ["reposted SEBI_India"] and r["finance_relevance"] == 3
+    assert "error" in label_posts(posts, FakeClient(json.dumps({"labels": ["educational"]})))  # ratings missing
     assert "error" in label_posts(posts, FakeClient("junk"))
+
+
+def test_company_evidence_passed_to_prompt():
+    seen = {}
+
+    class C(FakeClient):
+        def create(self, **kw):
+            seen["sys"], seen["prompt"] = kw["system"], kw["messages"][0]["content"]
+            return super().create(**kw)
+    r = json.dumps({c: {"score": 4, "reason": 'Shows "grew 5x".'} for c in R.CRITERIA})
+    ev = R.evaluate("resume text", C(r), company_evidence="Acme page: grew 5x in a year")
+    assert "COMPANY ACCOUNT RESULTS" in seen["prompt"] and "grew 5x" in seen["prompt"]
+    assert ev.scores["numbers"]["quote_found"] is True

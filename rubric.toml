@@ -1,0 +1,72 @@
+# SCORING RUBRIC - every weight and rule lives here, not in code.
+# Edit by hand or on the dashboard's "Scoring criteria" page, then press Rescore (no re-scraping).
+
+[weights]                      # points available per part (must equal the sum of its rows)
+resume    = 45
+social    = 45
+practical = 10
+total_cap = 100                # bonus points can never push the total past this
+
+# ---- Bands: every social row is placed in weak / ok / good / excellent, worth a fraction of its points.
+[bands]
+labels   = ["weak", "ok", "good", "excellent"]
+fractions = [0.25, 0.5, 0.75, 1.0]
+none_fraction = 0.0            # given when there is no activity / no data at all
+
+# Lower edges of ok / good / excellent. Example posts_per_week: <0.5 weak, 0.5-1 ok, 1-3 good, 3+ excellent.
+[thresholds]
+posts_per_week      = [0.5, 1, 3]
+engagement_pct      = [1, 3, 6]               # (likes+comments)/followers, in %
+linkedin_followers  = [500, 2000, 10000]
+instagram_followers = [1000, 5000, 25000]
+linkedin_views      = [500, 2000, 10000]      # median views per post (only where visible); DRAFT numbers
+instagram_views     = [1000, 5000, 25000]     # DRAFT numbers
+x_followers         = [500, 2000, 10000]      # bonus platforms; DRAFT numbers
+youtube_subscribers = [500, 2000, 10000]      # DRAFT numbers
+
+# ---- Resume (AI scores 1-5 -> fraction of the row's points)
+[resume]
+finance = 15
+ai      = 10
+numbers = 20
+scale   = [0.0, 0.25, 0.5, 0.75, 1.0]         # fraction for an AI score of 1, 2, 3, 4, 5
+
+# ---- Social: LinkedIn (25)
+[linkedin]
+activity    = 6      # posts per week over the last 90 days
+engagement  = 8
+reach       = 4      # followers, and median views where visible (the better of the two counts)
+quality     = 4      # AI-judged content quality + finance relevance
+credibility = 3      # AI-judged: endorsements, reposts or mentions by big accounts (best effort)
+
+# ---- Social: Instagram (20)
+[instagram]
+activity   = 5
+engagement = 6
+reach      = 4
+quality    = 5
+
+# AI-judged rows convert a 1-5 rating to a fraction with [resume].scale.
+
+# ---- Add-ons: optional bonus points on top of the total (capped by total_cap). Missing costs nothing.
+[bonus]
+x_max       = 5
+youtube_max = 5
+
+# ---- Missing core platform handling: "ineligible" (social 0, flagged, sorted to the bottom) or "zero" (0 points + flag)
+[missing]
+linkedin  = "ineligible"
+instagram = "zero"
+
+# ---- Practical fit: notice period only (location, work mode and CTC are display-only)
+[practical]
+notice_max_days = [0, 15, 30, 60]
+notice_points   = [10, 8, 6, 3]
+notice_over     = 0                            # more than the last limit
+
+# ---- Flags
+[flags.lacks_finance]            # "Strong social skills, lacks finance"
+social_min_share        = 0.7    # social score >= 70% of its max ...
+finance_max             = 2      # ... and resume finance score <= 2/5
+relevance_low_max       = 2      # OR AI-judged finance relevance <= 2/5
+relevance_alone_triggers = true  # false = the relevance rule also needs strong social

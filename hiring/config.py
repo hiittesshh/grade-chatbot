@@ -24,7 +24,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
     },
     "resume": {"model": "claude-sonnet-5-5", "max_chars": 15000},
-    "content_labels": {"enabled": False, "model": "claude-sonnet-5-5"},
+    "content_labels": {"enabled": True, "model": "claude-sonnet-5-5"},
 }
 
 

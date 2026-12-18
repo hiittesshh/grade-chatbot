@@ -16,6 +16,8 @@ Score the resume 1-5 (integers; 1 = no evidence, 3 = some evidence, 5 = outstand
 - finance: finance / fintech / investing / banking domain experience
 - ai: practical use of AI tools or AI-driven workflows in marketing/content/analytics
 - numbers: proven, quantified results (ROAS, revenue, growth %, follower growth, leads, conversions)
+If a COMPANY ACCOUNT RESULTS section is present, those are accounts the candidate ran for a company: treat
+their growth/campaign numbers as evidence for "numbers" (and for finance/ai where relevant), and you may quote them.
 Rules: judge only what the resume says. If there is no evidence give 1. Each reason must be ONE sentence
 and MUST contain a short verbatim quote from the resume in double quotes; if there is nothing to quote,
 say "no evidence in resume" instead. Reply with JSON only, exactly:
@@ -112,19 +114,25 @@ def validate(data: dict, resume_text: str = "") -> dict:
     return out
 
 
-def evaluate(text: str, client, model: str = DEFAULT_MODEL, max_chars: int = 15000, retries: int = 1) -> ResumeEval:
+def evaluate(text: str, client, model: str = DEFAULT_MODEL, max_chars: int = 15000, retries: int = 1,
+             company_evidence: str = "") -> ResumeEval:
     """Never raises: API/JSON failures come back as ok=False."""
     last = ""
     for _ in range(retries + 1):
         try:
-            reply = ask(client, SYSTEM, "RESUME:\n" + text[:max_chars], model=model)
-            return ResumeEval(ok=True, scores=validate(parse_json(reply), text), model=model)
+            prompt = "RESUME:\n" + text[:max_chars]
+            if company_evidence:
+                prompt += "\n\nCOMPANY ACCOUNT RESULTS:\n" + company_evidence
+            reply = ask(client, SYSTEM, prompt, model=model)
+            return ResumeEval(ok=True, scores=validate(parse_json(reply), text + "\n" + company_evidence),
+                              model=model)
         except Exception as e:  # noqa: BLE001
             last = f"{type(e).__name__}: {e}"
     return ResumeEval(ok=False, error="resume evaluation failed: " + last, model=model)
 
 
-def evaluate_file(source: Optional[str], client, model: str = DEFAULT_MODEL) -> tuple[str, ResumeEval]:
+def evaluate_file(source: Optional[str], client, model: str = DEFAULT_MODEL,
+                  company_evidence: str = "") -> tuple[str, ResumeEval]:
     """-> (resume_text, eval). Missing/unreadable resume gives ok=False (not a zero score)."""
     if not source:
         return "", ResumeEval(ok=False, error="no resume provided")
@@ -132,4 +140,4 @@ def evaluate_file(source: Optional[str], client, model: str = DEFAULT_MODEL) -> 
         text = extract_text(source)
     except ResumeError as e:
         return "", ResumeEval(ok=False, error=str(e))
-    return text, evaluate(text, client, model)
+    return text, evaluate(text, client, model, company_evidence=company_evidence)

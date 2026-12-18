@@ -18,8 +18,12 @@ instagram = "apify~instagram-scraper"
 x         = "apidojo~tweet-scraper"
 youtube   = "streamers~youtube-scraper"
 
-[resume]
+[ai]                # files = Claude Code assesses task files in assess/ (no API key); api = Anthropic API
+mode = "files"
+assess_dir = "assess"
+
+[resume]             # model is only used when [ai] mode = "api"
 model = "claude-sonnet-5-5"
 
-[content_labels]    # optional: Claude labels each profile's content mix (costs API calls)
+[content_labels]    # optional: AI labels each profile's content mix
 enabled = true

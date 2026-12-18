@@ -8,6 +8,7 @@ from typing import Optional
 import pandas as pd
 
 from . import db
+from .scoring import AWAITING_AI
 
 PRETTY = {
     "weights": "Part weights (points)", "bands": "Bands", "thresholds": "Band thresholds",
@@ -26,6 +27,16 @@ def status_flags(conn, key: str) -> list[str]:
     return out
 
 
+def awaiting_ai(conn) -> list[str]:
+    """Candidate keys whose score still has AI parts awaiting assessment."""
+    out = []
+    for key in db.all_candidate_keys(conn):
+        sc = db.load_score(conn, key)
+        if sc and any(f["code"] == "ai_pending" for f in sc["flags"]):
+            out.append(key)
+    return out
+
+
 def ranking_frame(conn) -> pd.DataFrame:
     rows = []
     for key in db.all_candidate_keys(conn):
@@ -36,14 +47,15 @@ def ranking_frame(conn) -> pd.DataFrame:
         flags = [f["text"] for f in sc["flags"] if f["severity"] != "info"]
         rows.append({
             "rank": sc["rank"], "key": key, "name": c["name"], "email": c["email"], "phone": c["phone"],
-            "total": sc["total"], "eligible": sc["eligible"], "resume": sc["resume_points"],
+            "total": sc["total"], "status": AWAITING_AI if any(f["code"] == "ai_pending" for f in sc["flags"])
+            else "complete", "eligible": sc["eligible"], "resume": sc["resume_points"],
             "social": sc["social_points"], "bonus": sc["bonus_points"], "practical": sc["practical_points"],
             "location": c["location"], "work_mode": c["work_mode"], "notice_days": c["notice_days"],
             "expected_ctc_lpa": c["expected_ctc"], "current_ctc_lpa": c["current_ctc"],
             "flags": " | ".join(flags + status_flags(conn, key)),
             "lacks_finance": any(f["code"] == "lacks_finance" for f in sc["flags"]),
         })
-    df = pd.DataFrame(rows, columns=["rank", "key", "name", "email", "phone", "total", "eligible", "resume", "social",
+    df = pd.DataFrame(rows, columns=["rank", "key", "name", "email", "phone", "total", "status", "eligible", "resume", "social",
                                      "bonus", "practical", "location", "work_mode", "notice_days",
                                      "expected_ctc_lpa", "current_ctc_lpa", "flags", "lacks_finance"])
     return df.sort_values("rank").reset_index(drop=True) if len(df) else df

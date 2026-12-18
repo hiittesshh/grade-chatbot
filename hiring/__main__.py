@@ -1,4 +1,4 @@
-"""CLI: python -m hiring run|pilot|rescore"""
+"""CLI: python -m hiring run|pilot|rescore|pending|ingest"""
 from __future__ import annotations
 
 import argparse
@@ -17,9 +17,11 @@ def main(argv=None) -> int:
     r = sub.add_parser("run", help="full pipeline on a Stage 1 sheet (CSV/XLSX)")
     r.add_argument("sheet")
     r.add_argument("--refresh", action="store_true", help="re-scrape already fetched profiles")
-    r.add_argument("--no-ai", action="store_true", help="skip resume evaluation (no Anthropic calls)")
+    r.add_argument("--no-ai", action="store_true", help="skip all AI work (no API calls, no assessment files)")
     sub.add_parser("rescore", help="re-apply rubric.toml without scraping")
-    for p in (r, sub.choices["rescore"]):
+    sub.add_parser("pending", help="list candidates awaiting AI assessment and their task files")
+    sub.add_parser("ingest", help="validate and store answers from assess/done, then re-score")
+    for p in (r, sub.choices["rescore"], sub.choices["pending"], sub.choices["ingest"]):
         p.add_argument("--config", default=None)
     args = ap.parse_args(argv)
 
@@ -32,8 +34,12 @@ def main(argv=None) -> int:
         from .pilot import run_pilot
         print(run_pilot(args.csv, config, secrets))
         return 0
-    from . import pipeline
-    if args.cmd == "run":
+    from . import assess, db, pipeline
+    if args.cmd == "pending":
+        print(assess.pending_report(config))
+    elif args.cmd == "ingest":
+        print(assess.ingest(db.connect(config["general"]["db_path"]), config).summary())
+    elif args.cmd == "run":
         print(pipeline.run_sheet(args.sheet, config, secrets, refresh=args.refresh, use_ai=not args.no_ai))
     else:
         print(pipeline.rescore_all(config))

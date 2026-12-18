@@ -15,7 +15,7 @@ pandas 3.1.2, pypdf 7.4.1, python-docx 1.2.0, pytest 9.2.0. If any of them break
 ```
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-copy secrets.example.toml secrets.toml     # then fill it in (see below)
+copy secrets.example.toml secrets.toml     # then fill it in (see below); no Anthropic key needed
 .venv\Scripts\python -m pytest             # no network needed
 ```
 
@@ -23,7 +23,7 @@ copy secrets.example.toml secrets.toml     # then fill it in (see below)
 
 | Section | What | Where to get it |
 |---|---|---|
-| `[anthropic] api_key` | resume + content AI (or env `ANTHROPIC_API_KEY`) | console.anthropic.com |
+| `[anthropic] api_key` | OPTIONAL: only for `[ai] mode = "api"` (or env `ANTHROPIC_API_KEY`) | console.anthropic.com |
 | `[youtube] api_key` | YouTube Data API v3 key | Google Cloud > APIs > YouTube Data API v3 > Credentials |
 | `[apify] token` | fallback scraper (or env `APIFY_TOKEN`) | Apify console > Settings > Integrations |
 | `[linkedin] username/password` | DUMMY account only | you create it (plan Task 2) |
@@ -51,7 +51,9 @@ Requests are paced with random pauses (`[pacing]` in `config.toml`, default 4-12
 ```
 python -m hiring run stage1.xlsx            # import, scrape, AI, score, rank
 python -m hiring run stage1.csv --refresh   # re-scrape profiles already fetched
-python -m hiring run stage1.csv --no-ai     # no Anthropic calls
+python -m hiring run stage1.csv --no-ai     # skip all AI work (no task files, no API calls)
+python -m hiring pending                    # who is awaiting AI assessment, and the task file paths
+python -m hiring ingest                     # validate + store answers from assess/done, then re-score
 python -m hiring rescore                    # re-apply rubric.toml, no scraping, no AI
 streamlit run dashboard.py
 python -m hiring.demo                       # fake-data demo DB (data/demo.db); set HIRING_DB=data/demo.db to view it
@@ -64,6 +66,26 @@ skipped when their input is unchanged. Raw payloads are kept per fetch in `data/
 Sheet columns are matched fuzzily (`hiring/sheet.py` `DEFAULT_COLUMNS`); the dashboard shows the mapping used. Notice
 period, CTC (to LPA) and profile URLs are normalised. A profile is a company account if the URL is `linkedin.com/company/...`
 or the "company account" column says so (Yes = all shared profiles, or name the platforms).
+
+## AI assessment without an API key (default)
+
+`config.toml` has `[ai] mode = "files"`. The AI judgement (resume scoring, content labelling) is done by Claude Code
+reading files, so no Anthropic key is needed.
+
+1. `python -m hiring run <sheet>` does everything except the AI. For each candidate that needs a judgement it writes
+   `assess/pending/<candidate>.json` with the rubric (`instructions`), the inputs (resume text, company-account evidence,
+   numbered captions), the `answer_schema` and an `input_hash`. A file whose inputs did not change is not rewritten.
+   Until answered, those scores show **awaiting AI assessment** (a distinct flag: not zero, not "failed"; the total is
+   provisional) and the dashboard shows a banner with the count.
+2. `python -m hiring pending` lists them. In Claude Code, open this folder and ask it to do the assessment (it follows
+   `CLAUDE.md`). It writes `assess/done/<candidate>.json` as `{"tasks":[{"task","input_hash","answer"}]}`.
+3. `python -m hiring ingest` validates each answer with the same checks as API replies (scores 1-5, reasons, label
+   values, rating ranges), stores valid ones with model `claude-code`, moves processed files to `assess/archive/`,
+   re-scores everyone and prints accepted / rejected / still pending. Rejected answers (invalid, or stale because the
+   inputs changed, so the `input_hash` no longer matches) stay in `assess/done/` with a `.error.txt` beside them.
+
+To use the Anthropic API instead set `[ai] mode = "api"` and add the key in `secrets.toml`; `run` then calls the model
+directly as before. `assess/` is git-ignored (candidate data).
 
 ## Rubric
 
@@ -78,8 +100,9 @@ Interpretation choices to confirm:
   `relevance_alone_triggers = false` to require strong social for both.
 - Not-eligible candidates (LinkedIn missing) keep their resume + practical points in the total but social is 0, and they
   sort below every eligible candidate.
-- Content quality / finance relevance / credibility need the AI content judgement (`[content_labels] enabled`). If it
-  did not run those rows score 0 with a "AI content judgement missing" flag.
+- Content quality / finance relevance / credibility need the AI content judgement (`[content_labels] enabled`). While it
+  is awaiting assessment those rows show "awaiting AI assessment"; if it failed or did not run they score 0 with an
+  "AI content judgement missing" flag.
 
 ## UNVERIFIED (nothing here has touched a live platform)
 
@@ -92,7 +115,8 @@ Interpretation choices to confirm:
   by duration <= 180 s are assumptions).
 - **Apify**: actor ids in `config.toml` and their input/output field names are guesses. Check each actor's page
   and adjust `[apify.actors]` / `[apify.inputs.<platform>]`.
-- **Anthropic calls** use model id `claude-sonnet-5-5`; only mocked in tests.
+- **Anthropic calls** (mode `api` only) use model id `claude-sonnet-5-5`; only mocked in tests. The files workflow is tested
+  end to end with hand-written answers, not with a live Claude Code session.
 - Resume URLs: only direct PDF/DOCX links download. Google Drive "view" links need a local file.
 - Dashboard screenshots (plan Task 9) were not taken. Headless `AppTest` and a live server start were used instead.
 - DPDP consent for real candidates must be handled in the Stage 1 form before any real run (plan Risks).

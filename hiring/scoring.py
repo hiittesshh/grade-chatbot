@@ -12,6 +12,7 @@ from .models import FetchResult
 
 RUBRIC_PATH = ROOT / "rubric.toml"
 LINKEDIN_MISSING = "LinkedIn missing: not eligible"
+AWAITING_AI = "awaiting AI assessment"
 LACKS_FINANCE = "Strong social skills, lacks finance"
 PLATFORM_NAMES = {"linkedin": "LinkedIn", "instagram": "Instagram", "x": "X", "youtube": "YouTube"}
 
@@ -182,7 +183,13 @@ def _score_social_platform(plat: str, rubric: dict, met: dict, judge: Optional[d
 
     # AI-judged rows
     rated = judge and not judge.get("error")
-    if rated:
+    if judge and judge.get("pending"):
+        add("quality", "Content quality + finance relevance", AWAITING_AI, AWAITING_AI, 0.0,
+            "AI judgement of captions")
+        if "credibility" in spec:
+            add("credibility", "Credibility (best effort)", AWAITING_AI, AWAITING_AI, 0.0, "AI judgement")
+        flags.append(Flag(f"{plat}_ai_pending", f"{label}: {AWAITING_AI}", "warn"))
+    elif rated:
         q = (judge["content_quality"] + judge["finance_relevance"]) / 2
         b, f = scale_for(q, rubric)
         add("quality", "Content quality + finance relevance",
@@ -241,6 +248,10 @@ def score_candidate(rubric: dict, cand: dict, resume_eval: Optional[dict], fetch
             out.resume_points += pts
             rows.append(Row("resume", key, name, res[key], pts, b, f"{it['score']}/5", "AI resume evaluation",
                             it["reason"]))
+    elif resume_eval and resume_eval.get("pending"):
+        for key, name in (("finance", "Finance experience"), ("ai", "AI skills"), ("numbers", "Proven numbers")):
+            rows.append(Row("resume", key, name, res[key], 0.0, AWAITING_AI, AWAITING_AI, "AI resume evaluation"))
+        flags.append(Flag("resume_pending", f"Resume: {AWAITING_AI}", "warn"))
     else:
         err = (resume_eval or {}).get("error", "resume not evaluated")
         for key, name in (("finance", "Finance experience"), ("ai", "AI skills"), ("numbers", "Proven numbers")):
@@ -331,6 +342,9 @@ def score_candidate(rubric: dict, cand: dict, resume_eval: Optional[dict], fetch
             why.append(f"AI finance relevance {min(rel)}/5")
         flags.append(Flag("lacks_finance", LACKS_FINANCE, "warn"))
         flags.append(Flag("lacks_finance_detail", "Why: " + "; ".join(why), "info"))
+
+    if any(f.code.endswith("_pending") for f in flags):
+        flags.insert(0, Flag("ai_pending", f"Status: {AWAITING_AI} (total is provisional, not a zero score)", "warn"))
 
     out.total = round(min(out.resume_points + out.social_points + out.practical_points + out.bonus_points,
                           rubric["weights"]["total_cap"]), 2)

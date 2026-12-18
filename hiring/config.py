@@ -23,6 +23,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "youtube": "streamers~youtube-scraper",
         },
     },
+    # mode "files": Claude Code does the AI judgement via assess/ files (no API key). "api": Anthropic API.
+    "ai": {"mode": "files", "assess_dir": "assess"},
     "resume": {"model": "claude-sonnet-5-5", "max_chars": 15000},
     "content_labels": {"enabled": True, "model": "claude-sonnet-5-5"},
 }

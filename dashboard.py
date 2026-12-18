@@ -30,6 +30,12 @@ if st.sidebar.button("Rescore (apply rubric.toml, no scraping)"):
     do_rescore()
 st.sidebar.caption(f"Database: {config['general']['db_path']}")
 
+_awaiting = views.awaiting_ai(conn)
+if _awaiting:
+    st.warning(f"{len(_awaiting)} candidate(s) awaiting AI assessment. Their totals are provisional (the AI parts are "
+               "not scored yet, they are not zeros). Ask Claude Code to assess them (see CLAUDE.md), then run "
+               "`python -m hiring ingest`.")
+
 # ------------------------------------------------------------------ Ranking
 if page == "Ranking":
     st.title("Ranked candidates")
@@ -66,6 +72,8 @@ elif page == "Candidate":
         st.warning("Not scored yet. Click Rescore.")
         st.stop()
     st.header(c["name"] or key)
+    if any(f["code"] == "ai_pending" for f in sc["flags"]):
+        st.info("Status: awaiting AI assessment. Totals below are provisional.")
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric("Total", f"{sc['total']:.1f} / 100")
     m2.metric("Rank", sc["rank"])
@@ -94,7 +102,10 @@ elif page == "Candidate":
     st.subheader("Resume (AI)")
     ev = d["resume_eval"]
     if not ev or not ev.get("ok"):
-        st.warning("Data missing: " + ((ev or {}).get("error") or "resume not evaluated"))
+        if (ev or {}).get("pending"):
+            st.info("Awaiting AI assessment.")
+        else:
+            st.warning("Data missing: " + ((ev or {}).get("error") or "resume not evaluated"))
     else:
         for k, it in ev["scores"].items():
             st.markdown(f"**{k}**: {it['score']}/5 - {it['reason']}"
@@ -129,7 +140,9 @@ elif page == "Candidate":
             met = M.compute(res, config["general"]["window_days"])
             st.json(met)
             j = d["judgements"].get(plat)
-            if j:
+            if j and j.get("pending"):
+                st.info("AI content judgement: awaiting AI assessment")
+            elif j:
                 st.write("AI content judgement:", j)
             with st.expander(f"{plat}: posts ({len(res.posts)})"):
                 st.dataframe(pd.DataFrame([p.__dict__ for p in res.posts]), use_container_width=True)
@@ -142,7 +155,8 @@ elif page == "Upload and run":
     st.title("Upload the Stage 1 sheet")
     up = st.file_uploader("CSV or XLSX", type=["csv", "xlsx"])
     refresh = st.checkbox("Re-scrape profiles that were already fetched (--refresh)")
-    use_ai = st.checkbox("Run AI resume and content evaluation", value=True)
+    use_ai = st.checkbox("Prepare AI assessment (resume + content tasks for Claude Code, or API calls if mode = api)",
+                         value=True)
     st.caption("Re-uploading the same sheet updates candidates; it never duplicates them. Scraping is slow by design "
                "(randomised pauses), so a large sheet takes a while.")
     if up is not None:

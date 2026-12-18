@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import content, db, resume as resume_mod, scoring
+from . import assess, content, db, resume as resume_mod, scoring
 from .collectors import get_collector
 from .models import PLATFORMS
 from .sheet import import_sheet
@@ -23,12 +23,16 @@ class RunStats:
     failed_fetches: int = 0
     resume_calls: int = 0
     judge_calls: int = 0
+    pending_tasks: int = 0
     errors: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
         s = (f"{self.candidates} candidates | profiles scraped {self.scraped}, reused from earlier runs "
              f"{self.skipped_cached}, failed {self.failed_fetches} | AI calls: resume {self.resume_calls}, "
              f"content {self.judge_calls}")
+        if self.pending_tasks:
+            s += (f"\n{self.pending_tasks} AI task(s) awaiting assessment in assess/pending "
+                  f"(see: python -m hiring pending). After they are answered: python -m hiring ingest")
         if self.errors:
             s += "\nERRORS:\n  " + "\n  ".join(self.errors)
         return s
@@ -66,44 +70,59 @@ def collect_profiles(conn, key: str, cand: dict, config: dict, secrets: dict, re
             progress(f"  ! {plat} failed: {res.error}")
 
 
-def _resume_step(conn, key: str, cand: dict, fetches: dict, client, config: dict, stats: RunStats) -> None:
+def _resume_step(conn, key: str, cand: dict, fetches: dict, client, config: dict, stats: RunStats,
+                 files: bool = False) -> Optional[dict]:
+    """API mode: calls the model. Files mode: returns a task dict to write to assess/pending."""
     evidence = scoring.company_evidence_text(cand, fetches)
     src = cand.get("resume") or ""
     if not src:
         db.save_resume_eval(conn, key, "none", resume_mod.ResumeEval(ok=False, error="no resume provided").to_dict())
-        return
+        return None
     try:
         text = resume_mod.extract_text(src)
     except resume_mod.ResumeError as e:
         db.save_resume_eval(conn, key, "err:" + str(e), resume_mod.ResumeEval(ok=False, error=str(e)).to_dict())
-        return
+        return None
     db.upsert_candidate(conn, cand, resume_text=text)
     model = config["resume"]["model"]
-    ih = _h(text, evidence, model)
+    ih = _h(text, evidence, assess.MODEL_NAME if files else model)
     prev = db.get_resume_eval(conn, key)
     if prev and prev[0] == ih and prev[1].get("ok"):
-        return
+        return None
+    if files:
+        if not (prev and prev[0] == ih):
+            db.save_resume_eval(conn, key, ih, {"ok": False, **assess.PENDING_MARKER})
+        return assess.resume_task(text, evidence, ih, config["resume"].get("max_chars", 15000))
     if client is None:
-        return
+        return None
     stats.resume_calls += 1
     ev = resume_mod.evaluate(text, client, model, config["resume"].get("max_chars", 15000), company_evidence=evidence)
     db.save_resume_eval(conn, key, ih, ev.to_dict())
+    return None
 
 
-def _judge_step(conn, key: str, cand: dict, fetches: dict, client, config: dict, stats: RunStats) -> None:
+def _judge_step(conn, key: str, cand: dict, fetches: dict, client, config: dict, stats: RunStats,
+                files: bool = False) -> list[dict]:
     cl = config["content_labels"]
-    if client is None or not cl.get("enabled"):
-        return
+    tasks: list[dict] = []
+    if (client is None and not files) or not cl.get("enabled"):
+        return tasks
     prev = db.get_judgements(conn, key)
     for plat in ("linkedin", "instagram"):
         spec, res = cand["profiles"].get(plat), fetches.get(plat)
         if not spec or spec.get("is_company") or res is None or not res.ok or not res.posts:
             continue
-        ih = _h(plat, *[p.text for p in res.posts], cl["model"])
+        ih = _h(plat, *[p.text for p in res.posts], assess.MODEL_NAME if files else cl["model"])
         if plat in prev and prev[plat][0] == ih and "error" not in prev[plat][1]:
+            continue
+        if files:
+            if not (plat in prev and prev[plat][0] == ih):
+                db.save_judgement(conn, key, plat, ih, dict(assess.PENDING_MARKER))
+            tasks.append(assess.content_task(plat, res.posts, ih))
             continue
         stats.judge_calls += 1
         db.save_judgement(conn, key, plat, ih, content.label_posts(res.posts, client, cl["model"]))
+    return tasks
 
 
 def score_stored(conn, key: str, rubric: dict, config: dict) -> Optional[scoring.ScoreResult]:
@@ -136,14 +155,19 @@ def run_candidates(cands: list, config: dict, secrets: dict, refresh: bool = Fal
     stats = RunStats()
     db_path, _ = _data_cfg(config)
     conn = conn or db.connect(db_path)
-    if use_ai and client is None:
-        try:
-            from .llm import make_client
-            client = make_client(secrets)
-        except Exception as e:  # noqa: BLE001
-            stats.errors.append(f"AI disabled: {e}")
+    files = False
     if not use_ai:
         client = None
+    elif client is None:
+        mode = config.get("ai", {}).get("mode", "files")
+        if mode == "files":
+            files = True
+        else:
+            try:
+                from .llm import make_client
+                client = make_client(secrets)
+            except Exception as e:  # noqa: BLE001
+                stats.errors.append(f"AI disabled: {e}")
     for c in cands:
         d = c.to_dict() if hasattr(c, "to_dict") else dict(c)
         d["key"] = c.key if hasattr(c, "key") else d["key"]
@@ -153,8 +177,14 @@ def run_candidates(cands: list, config: dict, secrets: dict, refresh: bool = Fal
             db.upsert_candidate(conn, d)
             collect_profiles(conn, d["key"], d, config, secrets, refresh, stats, factory, progress)
             fetches = db.load_fetches(conn, d["key"])
-            _resume_step(conn, d["key"], d, fetches, client, config, stats)
-            _judge_step(conn, d["key"], d, fetches, client, config, stats)
+            tasks = []
+            t = _resume_step(conn, d["key"], d, fetches, client, config, stats, files)
+            if t:
+                tasks.append(t)
+            tasks += _judge_step(conn, d["key"], d, fetches, client, config, stats, files)
+            if files:
+                assess.sync_pending(config, d["key"], d.get("name") or "", tasks)
+                stats.pending_tasks += len(tasks)
         except Exception as e:  # noqa: BLE001  one bad candidate must not stop the run
             stats.errors.append(f"{d['key']}: {type(e).__name__}: {e}")
     rescore_conn(conn, config, rubric)

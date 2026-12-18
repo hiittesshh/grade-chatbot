@@ -12,3 +12,4 @@ resumes/
 *.db
 *.sqlite
 .env
+assess/

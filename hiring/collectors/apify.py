@@ -87,14 +87,40 @@ def normalise(platform: str, items: list[dict], handle: str) -> tuple[Profile | 
 
 
 def build_input(platform: str, handle: str, url: str, days: int, extra: dict) -> dict:
+    """Inputs are capped so we only pay for what the 90-day window can use (Apify bills per result)."""
+    from datetime import datetime, timedelta, timezone
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
     base = {
-        "instagram": {"directUrls": [url], "resultsType": "posts", "resultsLimit": 100, "addParentData": True},
-        "x": {"twitterHandles": [handle], "maxItems": 100, "sort": "Latest"},
-        "youtube": {"startUrls": [{"url": url}], "maxResults": 50, "maxResultsShorts": 50},
-        "linkedin": {"username": handle, "limit": 50},
+        # onlyPostsNewerThan: Apify skips (and does not bill) older posts. Pinned old posts may still come back.
+        "instagram": {"directUrls": [url], "resultsType": "posts", "resultsLimit": 100, "onlyPostsNewerThan": since},
+        "x": {"twitterHandles": [handle], "maxItems": 50, "sort": "Latest"},
+        "youtube": {"startUrls": [{"url": url}], "maxResults": 30, "maxResultsShorts": 30},
+        "linkedin": {"username": handle, "limit": 20},
     }[platform]
     base.update(extra or {})
     return base
+
+
+# Second scraper for platforms whose posts scraper has no follower count: input builder and field reader.
+PROFILE_INPUT = {
+    "linkedin": lambda h: {"username": h},
+    "instagram": lambda h: {"usernames": [h]},
+}
+
+
+def apply_profile(platform: str, profile: Profile, item: dict) -> None:
+    if platform == "linkedin":
+        basic = item.get("basic_info") or {}
+        followers, connections = basic.get("follower_count"), basic.get("connection_count")
+        bio = basic.get("headline") or basic.get("about")
+    else:  # instagram
+        followers, connections = item.get("followersCount"), None
+        bio = item.get("biography")
+    if followers is not None:
+        profile.followers = to_int(followers)
+    if connections is not None:
+        profile.connections = to_int(connections)
+    profile.bio = bio or profile.bio
 
 
 class ApifyCollector(Collector):
@@ -126,10 +152,10 @@ class ApifyCollector(Collector):
         items = r.json()
         raw: dict | list = items
         profile_actor = ap.get("actors", {}).get(f"{self.platform}_profile")
-        if self.platform == "linkedin" and profile_actor:
+        if self.platform in PROFILE_INPUT and profile_actor:
             # The posts scraper has no follower count; a second scraper reads the profile itself.
             rp = requests.post(f"{BASE}/acts/{profile_actor}/run-sync-get-dataset-items", params={"token": token},
-                               json={"username": h}, timeout=timeout)
+                               json=PROFILE_INPUT[self.platform](h), timeout=timeout)
             if rp.status_code >= 300:
                 return FetchResult.failure(self.platform, self.name,
                                            f"Apify profile HTTP {rp.status_code}: {rp.text[:200]}")
@@ -141,12 +167,7 @@ class ApifyCollector(Collector):
         if profile is None:
             return FetchResult.failure(self.platform, self.name, "Apify returned no data", raw)
         if isinstance(raw, dict) and raw.get("profile"):
-            basic = (raw["profile"][0] or {}).get("basic_info") or {}
-            profile.followers = to_int(basic.get("follower_count")) if basic.get("follower_count") is not None \
-                else profile.followers
-            profile.connections = to_int(basic.get("connection_count")) if basic.get("connection_count") is not None \
-                else profile.connections
-            profile.bio = basic.get("headline") or basic.get("about") or profile.bio
-            profile.url = profile.url or f"https://www.linkedin.com/in/{h}/"
+            apply_profile(self.platform, profile, raw["profile"][0] or {})
+            profile.url = profile.url or url
             posts = [p for p in posts if p.date or p.likes is not None]
         return FetchResult(platform=self.platform, source=self.name, profile=profile, posts=posts, raw=raw)

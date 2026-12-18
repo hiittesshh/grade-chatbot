@@ -195,3 +195,18 @@ def test_apify_linkedin_posts_shape():
     assert posts[0].date.startswith("2026-11-25")
     assert (posts[0].likes, posts[0].comments, posts[0].shares) == (3, 0, 0)
     assert posts[1].likes == 14 and posts[1].comments == 2
+
+def test_apify_instagram_posts_and_profile_shape():
+    """Real apify~instagram-scraper + apify~instagram-profile-scraper output (Dec 2026)."""
+    import json
+    from pathlib import Path
+    from hiring.collectors.apify import apply_profile, normalise
+    fx = Path(__file__).parent / "fixtures/collectors"
+    items = json.loads((fx / "apify_instagram_posts.json").read_text())
+    prof_item = json.loads((fx / "apify_instagram_profile.json").read_text())[0]
+    profile, posts = normalise("instagram", items, "coinswitch_co")
+    apply_profile("instagram", profile, prof_item)
+    assert profile.followers == 159908
+    assert len(posts) == 26 and all(p.date for p in posts)
+    reels = [p for p in posts if p.views is not None]
+    assert len(reels) == 13 and all(p.type in ("reel", "video") for p in reels)

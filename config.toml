@@ -8,7 +8,7 @@ max_seconds = 12
 
 [collectors]        # linkedin_api | linkedin_playwright | instaloader | twscrape | youtube_api | apify
 linkedin  = "apify"
-instagram = "instaloader"
+instagram = "apify"
 x         = "twscrape"
 youtube   = "youtube_api"
 
@@ -16,6 +16,7 @@ youtube   = "youtube_api"
 linkedin  = "apimaestro~linkedin-profile-posts"
 linkedin_profile = "apimaestro~linkedin-profile-detail"   # followers and connections (posts scraper lacks them)
 instagram = "apify~instagram-scraper"
+instagram_profile = "apify~instagram-profile-scraper"     # followers (posts scraper lacks them)
 x         = "apidojo~tweet-scraper"
 youtube   = "streamers~youtube-scraper"
 

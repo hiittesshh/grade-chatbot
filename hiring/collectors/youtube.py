@@ -68,10 +68,15 @@ class YouTubeCollector(Collector):
         uploads = ch["contentDetails"]["relatedPlaylists"]["uploads"]
         cutoff = utcnow() - timedelta(days=self.window_days)
         ids, token, done = [], None, False
+        # Official API with a key: no pacing needed (quota, not bot detection, is the limit).
         while not done and len(ids) < 500:
-            self.pacer.wait()
             kw = {"pageToken": token} if token else {}
-            page = self._get("playlistItems", part="contentDetails", playlistId=uploads, maxResults=50, **kw)
+            try:
+                page = self._get("playlistItems", part="contentDetails", playlistId=uploads, maxResults=50, **kw)
+            except RuntimeError as e:
+                if "404" in str(e) and not ids:
+                    break   # channel exists but has no public uploads
+                raise
             for it in page.get("items", []):
                 dt = parse_dt(it["contentDetails"].get("videoPublishedAt"))
                 if dt and dt < cutoff:
@@ -83,7 +88,6 @@ class YouTubeCollector(Collector):
                 break
         videos = []
         for i in range(0, len(ids), 50):
-            self.pacer.wait()
             videos += self._get("videos", part=parts, id=",".join(ids[i:i + 50])).get("items", [])
         profile, posts = normalise(ch, videos, h)
         return FetchResult(platform="youtube", source=self.name, profile=profile, posts=posts,

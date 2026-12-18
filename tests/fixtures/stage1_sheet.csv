@@ -1,0 +1,5 @@
+Timestamp,Full Name,Email Address,Phone Number,Current location,How soon can you join?,Remote or in office?,Current CTC (LPA),Expected CTC,Upload Resume,LinkedIn Profile Link,Instagram,X (Twitter),YouTube Channel,Is any shared profile a company account?
+2026-12-01,Asha Rao,ASHA@Example.com,+91 98765 43210,Mumbai,Immediate,In office,10,"14 LPA",resumes/asha.pdf,https://www.linkedin.com/in/asha-rao/?utm=1,https://www.instagram.com/asha.fin/,@asha_fin,https://www.youtube.com/@ashafin,No
+2026-12-02,Ben Cole,ben@example.com,9123456780,Pune,1 month,Remote,"12,00,000","18,00,000",https://drive.example.com/ben.pdf,linkedin.com/company/bens-brand,instagram.com/bensbrand,,,Instagram
+2026-12-03,Asha R,asha@example.com,9876543210,Mumbai,15 days,Hybrid,10,15 LPA,resumes/asha2.pdf,,,,,No
+2026-12-04,Chitra Iyer,,+91 99999 00000,Delhi,2 months,Remote,8,1.2 cr,,,@chitra,https://twitter.com/chitra_x,,Yes

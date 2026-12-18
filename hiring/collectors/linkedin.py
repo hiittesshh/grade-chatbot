@@ -61,9 +61,20 @@ class LinkedInCollector(Collector):
         pid = handle_from_url(handle, ("in", "company"))
         is_company = "/company/" in handle
         creds = self.secrets.get("linkedin", {})
-        if not creds.get("username"):
-            return FetchResult.failure("linkedin", self.name, "linkedin credentials missing in secrets.toml")
-        api = Linkedin(creds["username"], creds.get("password", ""))
+        if creds.get("li_at"):
+            # Reuse a logged-in browser session instead of a password login.
+            from requests.cookies import RequestsCookieJar
+            jar = RequestsCookieJar()
+            jar.set("li_at", creds["li_at"], domain=".linkedin.com", path="/")
+            jsession = creds.get("jsessionid", "").strip().strip('"')
+            if jsession:
+                jar.set("JSESSIONID", f'"{jsession}"', domain=".www.linkedin.com", path="/")
+            api = Linkedin(creds.get("username") or "cookie-session", "", cookies=jar)
+        elif creds.get("username"):
+            api = Linkedin(creds["username"], creds.get("password", ""))
+        else:
+            return FetchResult.failure("linkedin", self.name,
+                                       "linkedin credentials missing in secrets.toml (li_at cookie or username/password)")
         self.pacer.wait()
         if is_company:
             prof = api.get_company(pid)

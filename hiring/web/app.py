@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .. import board, db, pipeline, scoring, settings as S, sheet as sheet_mod
+from .. import board, db, mailer, pipeline, scoring, settings as S, sheet as sheet_mod
 from ..config import ROOT, load_config, load_secrets
 from . import forms
 
@@ -46,9 +46,11 @@ class Job:
 
 def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, config_path: Optional[str] = None,
                rubric_path: Optional[str] = None, config_file: Optional[Path] = None,
-               secrets_file: Optional[Path] = None, runner=None) -> FastAPI:
+               secrets_file: Optional[Path] = None, runner=None, email_template_file: Optional[Path] = None,
+               email_delay: float = 1.0) -> FastAPI:
     """db_path / data_dir / rubric_path / config_file / secrets_file let tests point at temporary files.
-    runner(cands, config, refresh, use_ai, progress) replaces pipeline.run_candidates (tests)."""
+    runner(cands, config, refresh, use_ai, progress) replaces pipeline.run_candidates (tests).
+    email_template_file is the congratulations template; email_delay the pause between emails in seconds."""
     app = FastAPI(title="Grade Capital hiring", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     tpl = Jinja2Templates(directory=HERE / "templates")
@@ -215,6 +217,72 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         n = len(pipeline.rescore_conn(conn(), cfg(), new))
         return RedirectResponse(f"/scoring?saved={n}", 303)
 
+    # ---------------------------------------------------------------- congratulations emails
+    def template() -> dict:
+        return mailer.load_template(email_template_file)
+
+    def password() -> str:
+        return S.saved_email_password(secrets_file)
+
+    def preview_payload(c, keys: list, again: bool) -> dict:
+        if not keys:
+            keys = mailer.shortlisted_keys(c)
+        p = mailer.plan(c, keys, again)
+        out = {"ok": True, "password_ok": bool(password()), "again": again,
+               "recipients": p["recipients"], "skipped": p["skipped"],
+               "sender": f"{template()['sender_name']} <{template()['sender_address']}>"}
+        if not out["password_ok"]:
+            out["message"] = mailer.NO_PASSWORD
+        if p["recipients"]:
+            r = mailer.render(template(), p["recipients"][0]["name"])
+            out["example"] = {"to": p["recipients"][0]["email"], "name": p["recipients"][0]["name"],
+                              "subject": r.subject, "body": r.text}
+        return out
+
+    @app.post("/api/email/preview")
+    async def email_preview(request: Request):
+        body = await request.json()
+        keys = [str(k) for k in (body.get("keys") or [])]
+        return preview_payload(conn(), keys, bool(body.get("again")))
+
+    @app.post("/api/email/send")
+    def email_send(body: dict):
+        if not password():
+            return JSONResponse({"ok": False, "error": mailer.NO_PASSWORD}, 400)
+        keys = [str(k) for k in (body.get("keys") or [])]
+        if not keys:
+            return JSONResponse({"ok": False, "error": "No one was chosen."}, 400)
+        res = mailer.send_to_candidates(conn(), keys, template(), password(), bool(body.get("again")),
+                                        delay=email_delay)
+        return {"ok": True, **res}
+
+    @app.post("/api/email/test")
+    def email_test(body: dict):
+        tpl = {**template(), **{k: str(body[k]) for k in ("subject", "body", "sender_name", "sender_address")
+                                if k in body}}
+        pw = "".join(str(body.get("password") or "").split()) or password()
+        try:
+            r = mailer.send_test(str(body.get("to") or ""), tpl, pw)
+        except ValueError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, 400)
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": mailer.friendly_error(e)}, 502)
+        return {"ok": True, "message": f"Test email sent to {str(body.get('to')).strip()}.", "subject": r.subject}
+
+    @app.post("/settings/email")
+    async def save_email_settings(request: Request):
+        form = await request.form()
+        try:
+            mailer.save_template({"subject": str(form.get("subject") or ""), "body": str(form.get("body") or ""),
+                                  "sender_name": str(form.get("sender_name") or ""),
+                                  "sender_address": str(form.get("sender_address") or ""),
+                                  "role": template()["role"]}, email_template_file)
+            if str(form.get("app_password") or "").strip():
+                S.set_email_password(str(form["app_password"]), secrets_file)
+        except ValueError as e:
+            return RedirectResponse(f"/settings?error={quote(str(e))}#email", 303)
+        return RedirectResponse(f"/settings?msg={quote('Email settings saved.')}#email", 303)
+
     # ---------------------------------------------------------------- settings
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, msg: str = "", error: str = ""):
@@ -225,7 +293,9 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             rows.append({"key": p, "name": PLATFORM_NAMES[p], "choice": choice,
                          "free": FREE_TEXT.get(p, ""), "current": c["collectors"].get(p, "")})
         return page(request, "settings.html", "settings", rows=rows,
-                    have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error)
+                    have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error,
+                    email=template(), have_email_password=bool(password()),
+                    email_sample=mailer.render(template(), mailer.SAMPLE["name"]))
 
     @app.post("/settings")
     async def save_settings(request: Request):

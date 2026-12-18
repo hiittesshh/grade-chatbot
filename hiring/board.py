@@ -9,7 +9,7 @@ import csv
 import io
 from typing import Optional
 
-from . import db, metrics as M, verdict as V
+from . import db, mailer, metrics as M, verdict as V
 from .models import site_label
 from .scoring import AWAITING_AI, PLATFORM_NAMES, _platform_state
 
@@ -75,7 +75,7 @@ def resume_shared(sc: dict) -> bool:
     return not V.resume_not_shared(sc)
 
 
-def card(conn, key: str, decisions: dict, window_days: int = 90) -> Optional[dict]:
+def card(conn, key: str, decisions: dict, window_days: int = 90, emails: Optional[dict] = None) -> Optional[dict]:
     c = db.candidate_row(conn, key)
     sc = db.load_score(conn, key)
     if c is None or sc is None:
@@ -84,8 +84,9 @@ def card(conn, key: str, decisions: dict, window_days: int = 90) -> Optional[dic
     v = V.for_candidate(conn, key, window_days)
     sec = V.section_points(sc)
     d = decisions.get(key) or {}
+    em = mailer.describe((emails if emails is not None else db.email_states(conn)).get(key))
     return {
-        "key": key, "name": c["name"] or key, "location": c["location"] or "", "notice": notice_text(c),
+        "email": em, "key": key, "name": c["name"] or key, "location": c["location"] or "", "notice": notice_text(c),
         "total": sc["total"], "rank": sc["rank"], "eligible": bool(sc["eligible"]),
         "pending": any(f["code"] == "ai_pending" for f in sc["flags"]),
         "status": d.get("status"), "verdict": v["verdict"], "verdict_source": v["source"],
@@ -99,9 +100,11 @@ def board(conn, config: dict) -> dict:
     """Everything the home page needs: cards best first (not eligible at the bottom) and tab counts."""
     w = config["general"]["window_days"]
     decisions = db.all_decisions(conn)
-    cards = [x for x in (card(conn, k, decisions, w) for k in db.all_candidate_keys(conn)) if x]
+    emails = db.email_states(conn)
+    cards = [x for x in (card(conn, k, decisions, w, emails) for k in db.all_candidate_keys(conn)) if x]
     cards.sort(key=lambda x: (not x["eligible"], -x["total"], x["name"].lower()))
-    return {"cards": cards, "counts": counts(cards), "applicants": len(db.all_candidate_keys(conn)),
+    return {"cards": cards, "counts": counts(cards), "email_pending": sum(
+        1 for x in cards if x["status"] == "shortlisted" and not x["email"]["sent"]), "applicants": len(db.all_candidate_keys(conn)),
             "awaiting": sum(1 for x in cards if x["pending"])}
 
 
@@ -195,6 +198,7 @@ def panel(conn, key: str, config: dict, rubric: dict) -> Optional[dict]:
                 for r in sc["rows"]]
     d = db.get_decision(conn, key)
     return {
+        "email": mailer.describe(db.email_states(conn).get(key)),
         "key": key, "name": c["name"] or key, "total": sc["total"], "eligible": bool(sc["eligible"]),
         "pending": any(f["code"] == "ai_pending" for f in sc["flags"]),
         "status": d["status"], "note": d["note"] or "", "decided_at": nice_date(d["decided_at"]),
@@ -229,6 +233,7 @@ def export_rows(conn, config: dict, statuses: Optional[set] = None) -> list[dict
     """statuses: e.g. {"shortlisted"}; None = everyone. "review" selects candidates with no decision."""
     w = config["general"]["window_days"]
     dec = db.all_decisions(conn)
+    emails = db.email_states(conn)
     rows = []
     for key in db.all_candidate_keys(conn):
         c, sc = db.candidate_row(conn, key), db.load_score(conn, key)
@@ -267,7 +272,8 @@ def export_csv(conn, config: dict, statuses: Optional[set] = None) -> bytes:
 
 # ------------------------------------------------------------------ table view (one row per candidate) + its CSV
 TABLE_COLUMNS = [
-    ("rank", "Rank", "num"), ("name", "Name", "text"), ("decision", "Decision", "text"), ("total", "Total", "num"),
+    ("rank", "Rank", "num"), ("name", "Name", "text"), ("decision", "Decision", "text"),
+    ("email_status", "Email", "text"), ("total", "Total", "num"),
     ("resume_pts", "Resume pts", "num"), ("linkedin_pts", "LinkedIn pts", "num"),
     ("instagram_pts", "Instagram pts", "num"), ("notice_pts", "Notice pts", "num"), ("bonus_pts", "Bonus pts", "num"),
     ("li_followers", "LinkedIn followers", "num"), ("li_connections", "LinkedIn connections", "num"),
@@ -292,10 +298,22 @@ def _cell(raw, text: Optional[str] = None, sort=None) -> dict:
             "missing": False}
 
 
+def _email_cell(state: Optional[dict]) -> dict:
+    em = mailer.describe(state)
+    if em["state"] == "sent":
+        text = "Sent " + mailer.nice_time(state["sent"]["sent_at"])
+    elif em["state"] == "failed":
+        text = "Failed: " + (state["failed"]["error"] or "unknown error")
+    else:
+        text = "Not sent"
+    return _cell(text, sort=em["state"] or "")
+
+
 def table_rows(conn, config: dict) -> list[dict]:
     """One dict per scored candidate, best first: {"key", column key -> cell}. Missing data is a missing cell, never 0."""
     w = config["general"]["window_days"]
     dec = db.all_decisions(conn)
+    emails = db.email_states(conn)
     rows = []
     for key in db.all_candidate_keys(conn):
         c, sc = db.candidate_row(conn, key), db.load_score(conn, key)
@@ -331,6 +349,7 @@ def table_rows(conn, config: dict) -> list[dict]:
             "key": key,
             "rank": _cell(sc["rank"]), "name": _cell(c["name"] or key),
             "decision": _cell(STATUS_LABEL[(dec.get(key) or {}).get("status")]),
+            "email_status": _email_cell(emails.get(key)),
             "total": _cell(sc["total"], _g(sc["total"])),
             "resume_pts": pts(sec["resume"][0], resume_ok),
             "linkedin_pts": pts(sec["linkedin"][0], state["linkedin"] == "usable" and sc["eligible"]),

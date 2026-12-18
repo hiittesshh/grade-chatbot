@@ -60,7 +60,11 @@
         if (e.target.closest("[data-close]")) return this.close();
         const btn = e.target.closest("[data-decide]");
         if (btn) this.decide($("[data-panel]").dataset.key, btn.dataset.decide);
+        const em = e.target.closest("[data-email-one]");
+        if (em) Mail.open({ keys: [$("[data-panel]").dataset.key], again: em.dataset.again === "1" });
       });
+      const bulk = $("[data-email-bulk]");
+      if (bulk) bulk.addEventListener("click", () => Mail.open({ keys: [], again: false }));
       this.filter();
       const c = new URLSearchParams(location.search).get("c");
       if (c) this.open(c);
@@ -81,6 +85,13 @@
     filter() {
       let shown = 0;
       $$(".card").forEach(c => { const m = this.matches(c); c.hidden = !m; c.classList.remove("leaving"); if (m) shown++; });
+      const bulk = $("[data-email-bulk]");
+      if (bulk) {
+        bulk.hidden = this.tab !== "shortlisted";
+        const n = $$(".card").filter(c => c.dataset.status === "shortlisted" && c.dataset.emailed !== "1").length;
+        $("[data-email-n]").textContent = n;
+        bulk.classList.toggle("btn-primary", n > 0);
+      }
       const empty = $("[data-empty-tab]");
       if (!empty) return;
       const msg = { review: "Everyone has a decision. Nice work.", shortlisted: "No one shortlisted yet.",
@@ -293,6 +304,149 @@
       tick();
     },
   };
+
+
+  /* ------------------------------------------------------------------ congratulations email: confirm, send, result */
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  const Mail = {
+    dlg: null,
+    async open(opts) {
+      this.opts = opts;
+      if (!this.dlg) {
+        this.dlg = el("dialog", "mail-dlg");
+        this.dlg.setAttribute("aria-labelledby", "mail-title");
+        document.body.appendChild(this.dlg);
+        this.dlg.addEventListener("click", e => { if (e.target === this.dlg && !this.busy) this.dlg.close(); });
+      }
+      this.dlg.replaceChildren(el("p", "dim", "Preparing the email…"));
+      if (!this.dlg.open) this.dlg.showModal();
+      try {
+        const d = await post("/api/email/preview", opts);
+        this.confirm(d);
+      } catch (err) {
+        this.message("Could not prepare the email", err.message);
+      }
+    },
+    shell(title) {
+      const box = el("div", "mail-box");
+      const h = el("h2", "mail-title", title);
+      h.id = "mail-title";
+      box.appendChild(h);
+      this.dlg.replaceChildren(box);
+      return box;
+    },
+    actions(box, buttons) {
+      const row = el("div", "mail-actions");
+      buttons.forEach(b => row.appendChild(b));
+      box.appendChild(row);
+    },
+    button(label, cls, fn) {
+      const b = el("button", cls, label);
+      b.type = "button";
+      b.addEventListener("click", fn);
+      return b;
+    },
+    skippedList(box, skipped) {
+      if (!skipped.length) return;
+      const groups = {};
+      skipped.forEach(s => (groups[s.reason] = groups[s.reason] || []).push(s.name));
+      Object.entries(groups).forEach(([reason, names]) => {
+        const p = el("p", "mail-skip");
+        p.appendChild(el("b", null, reason.replace(/\.$/, "") + " (skipped, " + names.length + "): "));
+        p.appendChild(document.createTextNode(names.join(", ")));
+        box.appendChild(p);
+      });
+    },
+    message(title, text, link) {
+      const box = this.shell(title);
+      const p = el("p", "mail-note", text + " ");
+      if (link) { const a = el("a", null, link.label); a.href = link.href; p.appendChild(a); }
+      box.appendChild(p);
+      this.actions(box, [this.button("Close", "btn", () => this.dlg.close())]);
+    },
+    confirm(d) {
+      if (!d.password_ok) return this.message("Email is not set up yet", d.message, { href: "/settings#email", label: "Open Settings" });
+      if (!d.recipients.length) {
+        const box = this.shell("No one to email");
+        box.appendChild(el("p", "mail-note", d.again ? "This candidate cannot be emailed." : "Everyone shortlisted has already been emailed, or cannot be."));
+        this.skippedList(box, d.skipped);
+        return this.actions(box, [this.button("Close", "btn", () => this.dlg.close())]);
+      }
+      const n = d.recipients.length;
+      const box = this.shell(d.again ? "Send the email again?" : `Send to ${n} ${n === 1 ? "person" : "people"}?`);
+      if (d.again) box.appendChild(el("p", "mail-note", "This candidate has already been emailed. Sending again will email them a second time."));
+      const list = el("ul", "mail-list");
+      d.recipients.forEach(r => list.appendChild(el("li", null, `${r.name} <${r.email}>`)));
+      box.appendChild(list);
+      this.skippedList(box, d.skipped);
+      const ex = d.example;
+      box.appendChild(el("p", "mail-cap", n > 1 ? `The exact email for ${ex.name} (everyone gets the same wording with their own first name):` : "The exact email:"));
+      const m = el("div", "mail-preview");
+      [["From", d.sender], ["To", ex.to], ["Subject", ex.subject]].forEach(([k, v]) => {
+        const r = el("div", "mail-hdr"); r.appendChild(el("b", null, k)); r.appendChild(el("span", null, v)); m.appendChild(r);
+      });
+      m.appendChild(el("pre", "mail-body", ex.body));
+      box.appendChild(m);
+      box.appendChild(el("p", "mail-cap", "Sent one by one, about a second apart."));
+      const send = this.button(d.again ? "Send again" : "Send", "btn btn-primary", () => this.send(d, send, cancel));
+      const cancel = this.button("Cancel", "btn", () => this.dlg.close());
+      this.actions(box, [cancel, send]);
+      send.focus();
+    },
+    async send(d, send, cancel) {
+      this.busy = true;
+      send.disabled = cancel.disabled = true;
+      send.textContent = "Sending…";
+      try {
+        const r = await post("/api/email/send", { keys: d.recipients.map(x => x.key), again: d.again });
+        this.busy = false;
+        this.result(r);
+      } catch (err) {
+        this.busy = false;
+        this.message("Sending failed", err.message);
+      }
+    },
+    result(r) {
+      const box = this.shell(`Sent ${r.sent.length}, failed ${r.failed.length}`);
+      if (r.sent.length) box.appendChild(el("p", "mail-ok", "Sent to: " + r.sent.map(x => x.name).join(", ")));
+      if (r.failed.length) {
+        box.appendChild(el("p", "mail-bad", "Failed:"));
+        const ul = el("ul", "mail-list");
+        r.failed.forEach(f => ul.appendChild(el("li", null, `${f.name}: ${f.error}`)));
+        box.appendChild(ul);
+        box.appendChild(el("p", "mail-cap", "Failed emails are not counted as sent. Click the email button again to retry them."));
+      }
+      this.skippedList(box, r.skipped);
+      this.actions(box, [this.button("Close", "btn btn-primary", () => { this.dlg.close(); location.reload(); })]);
+      this.dlg.addEventListener("close", () => location.reload(), { once: true });
+    },
+  };
+
+  /* settings: the test email uses what is typed in the form, without saving it */
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-email-test]");
+    if (!b) return;
+    const f = b.closest("form"), out = $("[data-test-result]", f);
+    const v = n => f.elements[n].value;
+    b.disabled = true;
+    out.hidden = false;
+    out.className = "test-result";
+    out.textContent = "Sending…";
+    try {
+      const r = await post("/api/email/test", { to: v("test_to"), subject: v("subject"), body: v("body"),
+        sender_name: v("sender_name"), sender_address: v("sender_address"), password: v("app_password") });
+      out.textContent = r.message;
+      out.classList.add("ok");
+    } catch (err) {
+      out.textContent = err.message;
+      out.classList.add("bad");
+    } finally { b.disabled = false; }
+  });
 
   /* settings: the note beside each platform follows the Free / Apify choice */
   document.addEventListener("change", e => {

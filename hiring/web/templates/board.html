@@ -32,13 +32,14 @@
     <label class="search"><span class="sr">Search candidates</span>
       <input type="search" placeholder="Search by name or city" data-search autocomplete="off">
     </label>
+    <button class="btn btn-sm{% if b.email_pending %} btn-primary{% endif %}" type="button" data-email-bulk hidden>Email shortlisted (<span data-email-n>{{ b.email_pending }}</span>)</button>
     <a class="link-quiet" href="/export.csv?status=shortlisted" download>Export shortlist</a>
   </div>
 </div>
 
 <ol class="cards" data-cards>
 {% for x in b.cards %}
-  <li class="card{% if not x.eligible %} card-muted{% endif %}" data-key="{{ x.key }}" data-status="{{ x.status or 'review' }}"
+  <li class="card{% if not x.eligible %} card-muted{% endif %}" data-key="{{ x.key }}" data-status="{{ x.status or 'review' }}" data-emailed="{{ 1 if x.email.sent else 0 }}"
       data-search="{{ (x.name ~ ' ' ~ x.location)|lower }}" tabindex="0" aria-label="Open {{ x.name }}">
     <div class="score{% if x.pending %} score-early{% endif %}">
       <span class="score-n">{{ x.total|score }}</span>
@@ -48,6 +49,7 @@
       <h2 class="name">{{ x.name }}</h2>
       <p class="meta">{% if x.location %}{{ x.location }} · {% endif %}{{ x.notice }}{% if not x.eligible %} · <span class="tag">Not eligible</span>{% endif %}</p>
       <p class="verdict">“{{ x.verdict }}”</p>
+      {% if x.email.state %}<p class="email-line email-{{ x.email.state }}">{{ x.email.text }}</p>{% endif %}
       {% for m in x.managed %}<p class="managed">Account they manage: @{{ m.handle }}{% if m.note %}, {{ m.note }}{% endif %}</p>{% endfor %}
       {% if x.warnings %}
       <ul class="warns">{% for w in x.warnings %}<li>{{ w }}</li>{% endfor %}</ul>

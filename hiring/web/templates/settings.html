@@ -36,4 +36,38 @@
   <p class="hint">Find it in Apify under Settings, API and Integrations. It is stored only in secrets.toml on this computer.</p>
   <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
 </form>
+
+<section id="email" class="panel-card settings settings-email">
+<form method="post" action="/settings/email" data-email-form>
+  <h2 class="card-h">Email</h2>
+  <p class="hint">Shortlisted candidates get a congratulations email from this address, through Google Workspace. The README explains how to make the App Password.</p>
+  <div class="fields fields-2">
+    <label class="field"><span>Sender address</span>
+      <input type="email" name="sender_address" value="{{ email.sender_address }}" required autocomplete="off"></label>
+    <label class="field"><span>Sender name</span>
+      <input type="text" name="sender_name" value="{{ email.sender_name }}" required autocomplete="off"></label>
+  </div>
+  <label class="field field-token"><span>App Password <i>{% if have_email_password %}saved; leave blank to keep it{% else %}needed before any email can be sent{% endif %}</i></span>
+    <input type="password" name="app_password" autocomplete="new-password" placeholder="{{ 'Saved' if have_email_password else 'xxxx xxxx xxxx xxxx' }}"></label>
+  <p class="pw-state">Password saved: <b>{{ 'yes' if have_email_password else 'no' }}</b></p>
+  <p class="hint">Stored only in secrets.toml on this computer and never shown again.</p>
+
+  <h3 class="sub-h">Message</h3>
+  <p class="hint">Placeholders: <code>{first_name}</code> (first word of the name), <code>{name}</code>, <code>{role}</code>. Saved in email_template.toml.</p>
+  <label class="field"><span>Subject</span>
+    <input type="text" name="subject" value="{{ email.subject }}" required></label>
+  <label class="field field-body"><span>Body</span>
+    <textarea name="body" rows="12" required>{{ email.body }}</textarea></label>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Save email settings</button></div>
+
+  <h3 class="sub-h">Send a test</h3>
+  <p class="hint">Sends the message as typed above, filled with sample values (a candidate named Priya Sharma), to the address you type. Nothing is saved.</p>
+  <div class="test-row">
+    <label class="field"><span>Send test email to</span>
+      <input type="email" name="test_to" placeholder="you@example.com" autocomplete="off" data-test-to></label>
+    <button class="btn" type="button" data-email-test>Send test email to myself</button>
+  </div>
+  <p class="test-result" data-test-result hidden></p>
+</form>
+</section>
 {% endblock %}

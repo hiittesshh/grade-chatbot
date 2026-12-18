@@ -176,7 +176,7 @@ def table_headers(html):
     return [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", html, flags=re.S)]
 
 
-EXPECTED_COLUMNS = ["Rank", "Name", "Decision", "Total", "Resume pts", "LinkedIn pts", "Instagram pts", "Notice pts",
+EXPECTED_COLUMNS = ["Rank", "Name", "Decision", "Email", "Total", "Resume pts", "LinkedIn pts", "Instagram pts", "Notice pts",
                     "Bonus pts", "LinkedIn followers", "LinkedIn connections", "LinkedIn posts/week",
                     "LinkedIn engagement %", "Instagram account", "Instagram followers", "Instagram posts/week",
                     "Instagram engagement %", "Instagram median reel views", "Location", "Notice", "Setup",

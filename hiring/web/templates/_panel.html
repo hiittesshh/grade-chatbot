@@ -17,6 +17,12 @@
     <button class="d d-rejected" data-decide="rejected" aria-pressed="{{ 'true' if p.status == 'rejected' else 'false' }}">Reject</button>
   </div>
 
+  <section class="p-sec email-sec" data-email-section>
+    <h3>Email</h3>
+    <p class="email-line email-{{ p.email.state or 'none' }}">{{ p.email.text or 'No email sent yet.' }}</p>
+    <button class="btn btn-sm" type="button" data-email-one data-again="{{ 1 if p.email.sent else 0 }}">{{ 'Send again' if p.email.sent else 'Send congratulations email' }}</button>
+  </section>
+
   <dl class="facts">
     {% for label, value in p.facts %}
     <div><dt>{{ label }}</dt><dd>{% if value %}{% if label == 'Email' %}<a href="mailto:{{ value }}">{{ value }}</a>{% else %}{{ value }}{% endif %}{% else %}<span class="none">Not given</span>{% endif %}</dd></div>

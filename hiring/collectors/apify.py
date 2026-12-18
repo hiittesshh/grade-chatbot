@@ -82,7 +82,7 @@ def normalise(platform: str, items: list[dict], handle: str) -> tuple[Profile | 
             date=dt.isoformat() if dt else "",
             text=str(pick(p, "caption", "text", "fullText", "title", default="") or ""),
             type=_type(p, default_t), likes=to_int(likes), comments=to_int(comments), shares=to_int(shares),
-            views=to_int(pick(p, "videoViewCount", "viewCount", "views", "playCount", "numViews"))))
+            views=to_int(pick(p, "videoPlayCount", "videoViewCount", "viewCount", "views", "playCount", "numViews"))))
     return prof, out
 
 

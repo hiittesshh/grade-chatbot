@@ -1,4 +1,4 @@
-"""A realistic sample database: 11 fake candidates with varied scores, failures and states. No network.
+"""A realistic sample database: 12 fake candidates with varied scores, failures and states. No network.
 
 Used by the web tests and for screenshots:
     .venv\\Scripts\\python -m tests.sample_data data/sample.db
@@ -57,10 +57,24 @@ PEOPLE = [
     ("Arjun Rao", "arjun.rao@example.com", "Bengaluru", ("", None), "Remote", 6, 9,
      "Runs the LinkedIn page of a wealth-tech startup.",
      (3, 2, 2), {"linkedin": "company", "instagram": (900, 0.4, 20, 2, None)}, (2, 3), None),
+    ("Nisha Verma", "nisha.verma@example.com", "Jaipur", ("30 days", 30), "Remote", 7, 10, "",
+     "none", {"linkedin": (2300, 1.6, 70, 7, None)}, (3, 4), None),
     ("Ishita Bose", "ishita.bose@example.com", "Kolkata", ("15 days", 15), "Hybrid", 10, 14,
      "Brand marketing at Zerodha partner firm. Grew webinar sign-ups 3x using AI-written email sequences.",
      (4, 4, 4), {"linkedin": (6100, 3.2, 230, 19, None), "instagram": (9100, 2.4, 380, 25, 6400)}, (4, 4), None),
 ]
+
+# Extra facts about a few candidates (all invented).
+DESCRIPTIONS = {
+    "meera.pillai@example.com": "I run the Instagram page for Little Heights Media, a children's books brand, and "
+                                "share money habits for parents on my own LinkedIn.",
+    "priya.nair@example.com": "My personal Instagram, where I explain investing basics in 60-second reels.",
+    "nisha.verma@example.com": "Portfolio of my work as a designer for fintech decks.",
+}
+# (email, platform) -> note: the AI judged this account to be run for someone else; it counts fully
+MANAGED = {("meera.pillai@example.com", "instagram"): "Runs this page for Little Heights Media"}
+# a non-social link shared instead of a profile
+OTHER_LINKS = {"nisha.verma@example.com": "https://www.canva.com/design/DAFsample/view"}
 
 REASONS = {
     "finance": "Finance experience shown: \"{q}\".",
@@ -95,8 +109,9 @@ def build(db_path: str | Path, data_dir: str | Path | None = None) -> str:
             profiles[p] = {"handle": handle, "url": url, "is_company": v == "company"}
         cand = {"key": email, "email": email, "phone": "+91 98" + str(zlib.crc32(email.encode()) % 10 ** 8).zfill(8),
                 "name": name, "location": loc, "notice_raw": nraw, "notice_days": nd, "work_mode": mode,
-                "current_ctc": float(cur), "expected_ctc": float(exp), "resume": str(rfile), "profiles": profiles}
-        db.upsert_candidate(conn, cand, resume_text=text)
+                "current_ctc": float(cur), "expected_ctc": float(exp), "resume": "" if rs == "none" else str(rfile), "profiles": profiles,
+                "social_description": DESCRIPTIONS.get(email, ""), "other_link": OTHER_LINKS.get(email, "")}
+        db.upsert_candidate(conn, cand, resume_text=None if rs == "none" else text)
         for p, v in plats.items():
             if v == "company":
                 continue
@@ -106,10 +121,13 @@ def build(db_path: str | Path, data_dir: str | Path | None = None) -> str:
                 fol, ppw, lk, cm, views = v
                 n = round(ppw * 90 / 7)
                 res = FetchResult(platform=p, source="sample", raw={"sample": True},
-                                  profile=Profile(p, profiles[p]["handle"], followers=fol, bio="sample"),
+                                  profile=Profile(p, profiles[p]["handle"], followers=fol, bio="sample",
+                                                  connections=int(fol * 0.6) if p == "linkedin" else None),
                                   posts=_posts(n, lk, cm, views, now))
             db.save_fetch(conn, email, res, profiles[p]["handle"], data_dir / "snapshots")
-        if rs == "pending":
+        if rs == "none":
+            db.save_resume_eval(conn, email, "none", ResumeEval(ok=False, error="no resume provided").to_dict())
+        elif rs == "pending":
             db.save_resume_eval(conn, email, "sample", {"ok": False, **assess.PENDING_MARKER})
         else:
             sentences = [x.strip().rstrip(".") for x in text.split(". ") if x.strip()]
@@ -132,6 +150,8 @@ def build(db_path: str | Path, data_dir: str | Path | None = None) -> str:
                 db.save_judgement(conn, email, p, "sample", {
                     "mix": {"educational": 0.6, "promotional": 0.4}, "content_quality": q, "finance_relevance": r,
                     "credibility": max(1, q - 1), "credibility_signals": [],
+                    "account": "managed" if (email, p) in MANAGED else "personal",
+                    "account_note": MANAGED.get((email, p), "Own account"),
                     "reason": ("Clear, regular explainers on personal finance." if r >= 4 else
                                "Polished posts, mostly lifestyle with little finance." if r <= 2 else
                                "Mixed topics; some market commentary."), "model": "claude-code"})

@@ -292,7 +292,7 @@ def test_company_evidence_text_for_resume_ai():
 
 # ---------------- missing data flags
 def test_resume_missing_flagged():
-    r = S.score_candidate(R, cand(), {"ok": False, "error": "no resume provided"}, perfect_fetches(), PERFECT_J)
+    r = S.score_candidate(R, cand(), {"ok": False, "error": "could not read resume: bad pdf"}, perfect_fetches(), PERFECT_J)
     assert r.resume_points == 0 and any("Resume not scored" in t for t in r.flag_texts)
 
 

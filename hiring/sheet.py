@@ -20,6 +20,7 @@ DEFAULT_COLUMNS: dict[str, list[str]] = {
                   "onsite"],
     "current_ctc": ["current ctc", "current salary", "current compensation", "present ctc"],
     "expected_ctc": ["expected ctc", "expected salary", "expected compensation", "ectc"],
+    "social_description": ["description of your social", "profile description", "description"],
     "resume": ["resume", "cv", "curriculum"],
     "linkedin": ["linkedin"],
     "instagram": ["instagram", "insta"],
@@ -63,14 +64,15 @@ def map_columns(headers: list[str], overrides: Optional[dict[str, str]] = None,
             company.setdefault(plat, h)
             used.add(h)
 
-    order = ["expected_ctc", "current_ctc", "email", "phone", "resume", "linkedin", "instagram", "youtube",
+    order = ["social_description", "expected_ctc", "current_ctc", "email", "phone", "resume", "linkedin", "instagram", "youtube",
              "x", "work_mode", "notice", "location", "name", "social"]
     for f in order:
         if f in fields:
             continue
         for alias in aliases.get(f, []):
             hit = next((h for h in headers if h not in used and alias in norm[h]
-                        and not (f == "name" and any(k in norm[h] for k in ("user", "file", "handle")))), None)
+                        and not (f == "name" and any(k in norm[h] for k in ("user", "file", "handle")))
+                        and not (f == "social" and "description" in norm[h])), None)
             if hit:
                 fields[f] = hit
                 used.add(hit)
@@ -176,6 +178,25 @@ def extract_socials(text: str) -> dict[str, str]:
     return found
 
 
+PLATFORM_HOSTS = ("linkedin.com", "instagram.com", "instagr.am", "twitter.com", "x.com", "youtube.com", "youtu.be")
+_URL_TOKEN = re.compile(
+    r"(?:https?://|www\.)[^\s,;|]+"
+    r"|(?<![@\w.-])[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/[^\s,;|]*"
+    r"|(?<![@\w.-])[\w-]+(?:\.[\w-]+)*\.(?:com|in|co|io|net|org|me|app|link|bio|page|site)\b", re.I)
+
+
+def extract_other_link(text: str) -> str:
+    """First URL in a 'social link' cell that is not LinkedIn / Instagram / X / YouTube (Canva, Drive, a website...).
+    '' when there is none."""
+    for tok in _URL_TOKEN.findall(clean(text)):
+        tok = tok.rstrip(".,;)")
+        host = (_parse(tok).hostname or "").lower().removeprefix("www.")
+        if not host or any(host == d or host.endswith("." + d) for d in PLATFORM_HOSTS):
+            continue
+        return tok if "://" in tok else "https://" + tok
+    return ""
+
+
 def _truthy(v) -> bool:
     return clean(v).lower() in ("yes", "y", "true", "1", "company", "business", "brand", "company account")
 
@@ -205,6 +226,8 @@ class Candidate:
     current_ctc: Optional[float] = None   # LPA
     expected_ctc: Optional[float] = None  # LPA
     resume: str = ""
+    social_description: str = ""      # "Add description of your social profile"
+    other_link: str = ""              # a non-social URL (Canva, Drive, website) in the social link column
     profiles: dict = field(default_factory=dict)   # platform -> {handle,url,is_company}
 
     @property
@@ -242,7 +265,8 @@ def parse_dataframe(df: pd.DataFrame, overrides: Optional[dict] = None) -> tuple
         c = Candidate(name=tidy_name(g("name")), email=norm_email(g("email")), phone=norm_phone(g("phone")),
                       location=g("location"), notice_raw=g("notice"), notice_days=parse_notice_days(g("notice")),
                       work_mode=g("work_mode"), current_ctc=parse_ctc_lpa(g("current_ctc")),
-                      expected_ctc=parse_ctc_lpa(g("expected_ctc")), resume=g("resume"))
+                      expected_ctc=parse_ctc_lpa(g("expected_ctc")), resume=g("resume"),
+                      social_description=g("social_description"))
         raw_links = {p: g(p) for p in PLATFORM_FIELDS}
         for p, link in extract_socials(g("social")).items():
             raw_links[p] = raw_links[p] or link
@@ -250,6 +274,8 @@ def parse_dataframe(df: pd.DataFrame, overrides: Optional[dict] = None) -> tuple
             handle, url, is_co = norm_social(p, link)
             if handle:
                 c.profiles[p] = {"handle": handle, "url": url, "is_company": is_co}
+        if not extract_socials(g("social")):
+            c.other_link = extract_other_link(g("social"))
         shared = list(c.profiles)
         if "all" in comp:
             for p in company_flags(row[comp["all"]], shared):

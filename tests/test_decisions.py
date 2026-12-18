@@ -43,7 +43,7 @@ def test_note_survives_status_changes(conn):
 
 def test_board_counts_and_order(conn):
     b = board.board(conn, CFG)
-    assert b["counts"] == {"all": 11, "review": 7, "shortlisted": 2, "maybe": 1, "rejected": 1}
+    assert b["counts"] == {"all": 12, "review": 8, "shortlisted": 2, "maybe": 1, "rejected": 1}
     assert board.status_counts(conn) == b["counts"]
     totals = [c["total"] for c in b["cards"] if c["eligible"]]
     assert totals == sorted(totals, reverse=True)
@@ -63,5 +63,5 @@ def test_shortlist_csv(conn):
     priya = next(r for r in rows if r["name"] == "Priya Nair")
     assert priya["note"] == "Strong portfolio. Call this week." and priya["linkedin_url"].startswith("https://")
     everyone = list(csv.DictReader(io.StringIO(board.export_csv(conn, CFG).decode("utf-8-sig"))))
-    assert len(everyone) == 11 and everyone[0]["decision"] == "Shortlisted" and everyone[-1]["decision"] == "Rejected"
+    assert len(everyone) == 12 and everyone[0]["decision"] == "Shortlisted" and everyone[-1]["decision"] == "Rejected"
     assert list(everyone[0]) == board.CSV_COLUMNS

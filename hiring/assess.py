@@ -42,10 +42,13 @@ def resume_task(text: str, evidence: str, input_hash: str, max_chars: int = 1500
             "answer_schema": RESUME_SCHEMA}
 
 
-def content_task(platform: str, posts: list, input_hash: str) -> dict:
+def content_task(platform: str, posts: list, input_hash: str, name: str = "", description: str = "",
+                 handle: str = "", bio: str = "") -> dict:
     shown = posts[:content.MAX_POSTS]
     return {"task": f"content:{platform}", "input_hash": input_hash, "instructions": content.SYSTEM,
-            "inputs": {"platform": platform, "post_count": len(shown), "posts": content.posts_body(posts)},
+            "inputs": {"platform": platform, "candidate_name": name, "account_handle": handle,
+                       "social_description": description, "account_bio": bio,
+                       "post_count": len(shown), "posts": content.posts_body(posts)},
             "answer_schema": content.ANSWER_SCHEMA}
 
 
@@ -200,7 +203,7 @@ def _apply(conn, config: dict, key: str, task: str, input_hash: str, answer) -> 
                              "use the current pending file")
         res = db.load_fetches(conn, key).get(plat)
         n = min(len(res.posts), content.MAX_POSTS) if res and res.posts else None
-        j = content.parse_judgement(answer, n)
+        j = content.parse_judgement(answer, n, require_account=True)
         db.save_judgement(conn, key, plat, stored[0], {**j, "model": MODEL_NAME})
     elif task == "verdict":
         sc = db.load_score(conn, key)

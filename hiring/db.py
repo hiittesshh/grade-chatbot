@@ -14,7 +14,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS candidates (
   key TEXT PRIMARY KEY, email TEXT, phone TEXT, name TEXT, location TEXT, notice_raw TEXT, notice_days INTEGER,
   work_mode TEXT, current_ctc REAL, expected_ctc REAL, resume_src TEXT, resume_text TEXT,
-  profiles_json TEXT, created_at TEXT, updated_at TEXT);
+  profiles_json TEXT, created_at TEXT, updated_at TEXT,
+  social_description TEXT, other_link TEXT);
 CREATE TABLE IF NOT EXISTS fetches (
   candidate_key TEXT, platform TEXT, handle TEXT, source TEXT, fetched_at TEXT, ok INTEGER, error TEXT,
   data_json TEXT, snapshot_path TEXT, PRIMARY KEY (candidate_key, platform));
@@ -50,7 +51,17 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(p, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    migrate(conn)
     return conn
+
+
+def migrate(conn) -> None:
+    """Add columns that older databases lack (safe to run every time)."""
+    have = {r[1] for r in conn.execute("PRAGMA table_info(candidates)")}
+    for col in ("social_description", "other_link"):
+        if col not in have:
+            conn.execute(f"ALTER TABLE candidates ADD COLUMN {col} TEXT")
+            conn.commit()
 
 
 def upsert_candidate(conn, c: dict, resume_text: Optional[str] = None) -> None:
@@ -58,17 +69,20 @@ def upsert_candidate(conn, c: dict, resume_text: Optional[str] = None) -> None:
     old = conn.execute("SELECT created_at, resume_text FROM candidates WHERE key=?", (c["key"],)).fetchone()
     conn.execute(
         """INSERT INTO candidates (key,email,phone,name,location,notice_raw,notice_days,work_mode,current_ctc,
-           expected_ctc,resume_src,resume_text,profiles_json,created_at,updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           expected_ctc,resume_src,resume_text,profiles_json,created_at,updated_at,social_description,other_link)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(key) DO UPDATE SET email=excluded.email, phone=excluded.phone, name=excluded.name,
              location=excluded.location, notice_raw=excluded.notice_raw, notice_days=excluded.notice_days,
              work_mode=excluded.work_mode, current_ctc=excluded.current_ctc, expected_ctc=excluded.expected_ctc,
              resume_src=excluded.resume_src, resume_text=excluded.resume_text,
-             profiles_json=excluded.profiles_json, updated_at=excluded.updated_at""",
+             profiles_json=excluded.profiles_json, updated_at=excluded.updated_at,
+             social_description=COALESCE(NULLIF(excluded.social_description, ''), candidates.social_description),
+             other_link=COALESCE(NULLIF(excluded.other_link, ''), candidates.other_link)""",
         (c["key"], c["email"], c["phone"], c["name"], c["location"], c["notice_raw"], c["notice_days"],
          c["work_mode"], c["current_ctc"], c["expected_ctc"], c["resume"],
          resume_text if resume_text is not None else (old["resume_text"] if old else None),
-         json.dumps(c["profiles"]), old["created_at"] if old else t, t))
+         json.dumps(c["profiles"]), old["created_at"] if old else t, t,
+         c.get("social_description") or "", c.get("other_link") or ""))
     conn.commit()
 
 

@@ -25,6 +25,8 @@ employers or results. Plain English for a busy reader, no jargon (do not say ban
 Judge this candidate on their own; do not compare them with anyone else.
 If "eligible" is false the verdict must say the candidate is not eligible and why.
 If "warnings" mention something that could not be read, treat it as unknown, not as weak.
+If "resume_status" is present the resume has not been shared yet: say the resume is still to come, and do not call
+the candidate weak because of it (their total has no resume points yet).
 Reply with JSON only, exactly:
 {"verdict": "one short line, at most 15 words",
  "strengths": ["short phrase, at most 8 words", ... at most 3],
@@ -45,6 +47,11 @@ def section_points(score: dict) -> dict[str, tuple[float, float]]:
             out[sec][0] += r["points"]
             out[sec][1] += r["max_points"]
     return {k: (round(v[0], 2), round(v[1], 2)) for k, v in out.items()}
+
+
+def resume_not_shared(score: dict) -> bool:
+    """True when the candidate has not shared a resume yet (it is still to come, not a weakness)."""
+    return any(f["code"] == "resume_not_shared" for f in score.get("flags", []))
 
 
 def _share(pts: float, mx: float) -> Optional[float]:
@@ -79,6 +86,8 @@ def warnings(score: dict, cand: dict, fetches: dict) -> list[str]:
         out.append("Lacks finance background")
     if "resume_missing" in codes:
         out.append("Resume could not be read" if cand.get("resume") else "No resume provided")
+    if "other_link" in codes:
+        out.append(next(f["text"] for f in score["flags"] if f["code"] == "other_link"))
     if "notice_missing" in codes:
         out.append("Notice period not given")
     for plat in ("linkedin", "instagram"):
@@ -105,7 +114,7 @@ def generate(score: dict, cand: dict, fetches: dict) -> dict:
 
     def row_share(section: str, key: str) -> Optional[float]:
         r = rows.get((section, key))
-        if not r or r["band"] in ("missing", "awaiting AI assessment"):
+        if not r or r["band"] in ("missing", "awaiting AI assessment", "not shared yet"):
             return None
         return _share(r["points"], r["max_points"])
 
@@ -154,6 +163,9 @@ def generate(score: dict, cand: dict, fetches: dict) -> dict:
     s0 = _lower_first(strengths[0]) if strengths else ""
     c0 = _lower_first(about[0]) if about else ""
     total = score.get("total", 0)
+    no_resume = resume_not_shared(score)
+    if no_resume and sec["resume"][1] < 100:   # judge what could be scored: the resume points are still to come
+        total = total / (100 - sec["resume"][1]) * 100
     if not score.get("eligible", True):
         why = next((c for c in concerns if "LinkedIn" in c), "a required profile is missing")
         verdict = f"Not eligible: {_lower_first(why)}."
@@ -166,12 +178,16 @@ def generate(score: dict, cand: dict, fetches: dict) -> dict:
         verdict = "Strong fit: " + (" and ".join(_lower_first(x) for x in lead) or "high scores throughout") + "."
     elif total >= 50:
         practical_only = not strengths or strengths[0].startswith(("Can join", "Short notice", "Extra reach"))
-        verdict = "Promising: " + ("solid scores across resume and social" if practical_only else s0) \
+        verdict = "Promising: " + (("solid scores across social" if no_resume else "solid scores across resume and social")
+                                  if practical_only else s0) \
             + (f", but {c0}." if c0 else ".")
     elif total >= 30:
         verdict = "Mixed fit: " + (f"{s0}, but {c0}." if s0 and c0 else f"{s0 or c0 or 'average across the board'}.")
     else:
-        verdict = "Weak fit: " + (c0 or "low scores across resume and social") + "."
+        verdict = "Weak fit: " + (c0 or ("low scores on social" if no_resume else "low scores across resume and social")) \
+            + "."
+    if no_resume and score.get("eligible", True):
+        verdict += " Resume still to come."
     return {"verdict": verdict, "strengths": strengths, "concerns": concerns}
 
 
@@ -202,7 +218,9 @@ def summary(score: dict, cand: dict, fetches: dict, resume_eval: Optional[dict],
     return {"total": score.get("total"), "out_of": 100, "eligible": bool(score.get("eligible", True)),
             "points": pts, "resume_assessment": res, "content_assessment": content, "profile_numbers": numbers,
             "notice_days": cand.get("notice_days"), "location": cand.get("location") or None,
-            "warnings": warnings(score, cand, fetches)}
+            "warnings": warnings(score, cand, fetches),
+            **({"resume_status": "Resume not shared yet; it will be added later. Resume points are 0 for now."}
+               if resume_not_shared(score) else {})}
 
 
 def summary_hash(s: dict) -> str:

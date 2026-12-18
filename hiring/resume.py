@@ -24,6 +24,23 @@ say "no evidence in resume" instead. Reply with JSON only, exactly:
 {"finance":{"score":int,"reason":str},"ai":{"score":int,"reason":str},"numbers":{"score":int,"reason":str}}"""
 
 
+NOT_SHARED = "no resume provided"      # the stored error for a candidate who has not shared a resume (yet)
+
+
+def find_in_folder(email: str, folder: str | Path) -> Optional[Path]:
+    """resumes/<email>.pdf or .docx (the email in any letter case), or None."""
+    email = (email or "").strip().lower()
+    folder = Path(folder)
+    if not email or not folder.is_dir():
+        return None
+    for ext in (".pdf", ".docx"):
+        want = email + ext
+        for f in folder.iterdir():
+            if f.is_file() and f.name.lower() == want:
+                return f
+    return None
+
+
 class ResumeError(Exception):
     pass
 
@@ -135,7 +152,7 @@ def evaluate_file(source: Optional[str], client, model: str = DEFAULT_MODEL,
                   company_evidence: str = "") -> tuple[str, ResumeEval]:
     """-> (resume_text, eval). Missing/unreadable resume gives ok=False (not a zero score)."""
     if not source:
-        return "", ResumeEval(ok=False, error="no resume provided")
+        return "", ResumeEval(ok=False, error=NOT_SHARED)
     try:
         text = extract_text(source)
     except ResumeError as e:

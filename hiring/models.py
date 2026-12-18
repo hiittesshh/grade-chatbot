@@ -9,6 +9,18 @@ PLATFORMS = ("linkedin", "instagram", "x", "youtube")
 POST_TYPES = ("text", "image", "video", "reel", "short")
 
 
+def site_label(url: str) -> str:
+    """Name a shared link's site for HR: Canva and Google Drive by name, anything else is "website"."""
+    from urllib.parse import urlparse
+    u = (url or "").strip()
+    host = (urlparse(u if "://" in u else "https://" + u).hostname or "").lower().removeprefix("www.")
+    if host == "canva.com" or host.endswith(".canva.com") or host == "canva.link":
+        return "Canva"
+    if host in ("drive.google.com", "docs.google.com"):
+        return "Google Drive"
+    return "website"
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 

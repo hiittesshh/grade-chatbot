@@ -79,8 +79,14 @@ def _resume_step(conn, key: str, cand: dict, fetches: dict, client, config: dict
     """API mode: calls the model. Files mode: returns a task dict to write to assess/pending."""
     evidence = scoring.company_evidence_text(cand, fetches)
     src = cand.get("resume") or ""
+    if not src:  # nothing in the sheet: look for resumes/<email>.pdf|.docx (resumes may arrive later)
+        found = resume_mod.find_in_folder(cand.get("email") or "", db.resolve(
+            config.get("general", {}).get("resumes_dir", "resumes")))
+        if found:
+            src = cand["resume"] = str(found)
+            db.upsert_candidate(conn, cand)
     if not src:
-        db.save_resume_eval(conn, key, "none", resume_mod.ResumeEval(ok=False, error="no resume provided").to_dict())
+        db.save_resume_eval(conn, key, "none", resume_mod.ResumeEval(ok=False, error=resume_mod.NOT_SHARED).to_dict())
         return None
     try:
         text = resume_mod.extract_text(src)
@@ -116,16 +122,20 @@ def _judge_step(conn, key: str, cand: dict, fetches: dict, client, config: dict,
         spec, res = cand["profiles"].get(plat), fetches.get(plat)
         if not spec or spec.get("is_company") or res is None or not res.ok or not res.posts:
             continue
-        ih = _h(plat, *[p.text for p in res.posts], assess.MODEL_NAME if files else cl["model"])
+        desc, name = cand.get("social_description") or "", cand.get("name") or ""
+        bio = res.profile.bio if res.profile and res.profile.bio else ""
+        ih = _h(plat, name, desc, bio, *[p.text for p in res.posts], assess.MODEL_NAME if files else cl["model"])
         if plat in prev and prev[plat][0] == ih and "error" not in prev[plat][1]:
             continue
         if files:
             if not (plat in prev and prev[plat][0] == ih):
                 db.save_judgement(conn, key, plat, ih, dict(assess.PENDING_MARKER))
-            tasks.append(assess.content_task(plat, res.posts, ih))
+            tasks.append(assess.content_task(plat, res.posts, ih, name, desc, spec.get("handle", ""), bio))
             continue
         stats.judge_calls += 1
-        db.save_judgement(conn, key, plat, ih, content.label_posts(res.posts, client, cl["model"]))
+        db.save_judgement(conn, key, plat, ih, content.label_posts(
+            res.posts, client, cl["model"],
+            context=f"CANDIDATE: {name}\nTHEIR DESCRIPTION OF THE PROFILE: {desc or 'none given'}\nACCOUNT BIO: {bio or 'none'}"))
     return tasks
 
 
@@ -201,7 +211,7 @@ def run_candidates(cands: list, config: dict, secrets: dict, refresh: bool = Fal
 
 def run_sheet(path: str, config: dict, secrets: dict, refresh: bool = False, use_ai: bool = True, **kw) -> str:
     cands, cm = import_sheet(path)
-    unmapped = [k for k in ("email", "name", "linkedin", "resume", "notice") if k not in cm["fields"]]
+    unmapped = [k for k in ("email", "name", "linkedin", "notice") if k not in cm["fields"]]
     head = f"Imported {len(cands)} candidates from {path}."
     if unmapped:
         head += f" WARNING: columns not found for: {', '.join(unmapped)}."

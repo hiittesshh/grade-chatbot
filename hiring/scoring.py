@@ -8,12 +8,13 @@ from typing import Optional
 
 from . import metrics as M
 from .config import ROOT
-from .models import FetchResult
+from .models import FetchResult, site_label
 
 RUBRIC_PATH = ROOT / "rubric.toml"
 LINKEDIN_MISSING = "LinkedIn missing: not eligible"
 AWAITING_AI = "awaiting AI assessment"
 LACKS_FINANCE = "Strong social skills, lacks finance"
+RESUME_NOT_SHARED = "Resume not shared yet"
 PLATFORM_NAMES = {"linkedin": "LinkedIn", "instagram": "Instagram", "x": "X", "youtube": "YouTube"}
 
 
@@ -252,6 +253,13 @@ def score_candidate(rubric: dict, cand: dict, resume_eval: Optional[dict], fetch
         for key, name in (("finance", "Finance experience"), ("ai", "AI skills"), ("numbers", "Proven numbers")):
             rows.append(Row("resume", key, name, res[key], 0.0, AWAITING_AI, AWAITING_AI, "AI resume evaluation"))
         flags.append(Flag("resume_pending", f"Resume: {AWAITING_AI}", "warn"))
+    elif (resume_eval is None and not cand.get("resume")) or (resume_eval or {}).get("not_shared") or \
+            (resume_eval or {}).get("error") == "no resume provided":
+        # no resume yet (they come later): a plain status, not a failure. Points stay 0 for now.
+        for key, name in (("finance", "Finance experience"), ("ai", "AI skills"), ("numbers", "Proven numbers")):
+            rows.append(Row("resume", key, name, res[key], 0.0, "not shared yet", RESUME_NOT_SHARED,
+                            "AI resume evaluation"))
+        flags.append(Flag("resume_not_shared", RESUME_NOT_SHARED, "info"))
     else:
         err = (resume_eval or {}).get("error", "resume not evaluated")
         for key, name in (("finance", "Finance experience"), ("ai", "AI skills"), ("numbers", "Proven numbers")):
@@ -282,6 +290,10 @@ def score_candidate(rubric: dict, cand: dict, resume_eval: Optional[dict], fetch
         met = M.compute(fetches[plat], window_days)
         mets[plat] = met
         out.social_points += _score_social_platform(plat, rubric, met, judgements.get(plat), rows, flags)
+
+    if cand.get("other_link"):
+        flags.append(Flag("other_link", f"Shared a {site_label(cand['other_link'])} link, not a social profile",
+                          "warn"))
 
     if not out.eligible:
         out.social_points = 0.0

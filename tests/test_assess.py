@@ -45,7 +45,8 @@ def good_resume():
 
 def good_content(n=10):
     return {"labels": ["educational"] * n, "content_quality": 4, "finance_relevance": 4, "credibility": 3,
-            "credibility_signals": [], "reason": "ok"}
+            "credibility_signals": [], "reason": "ok",
+            "account": "personal", "account_note": "Own account"}
 
 
 def write_done(tmp, doc, key="asha@example.com"):

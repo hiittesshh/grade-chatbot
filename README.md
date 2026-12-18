@@ -25,6 +25,7 @@ copy secrets.example.toml secrets.toml     # then fill it in (see below); no Ant
 |---|---|---|
 | `[anthropic] api_key` | OPTIONAL: only for `[ai] mode = "api"` (or env `ANTHROPIC_API_KEY`) | console.anthropic.com |
 | `[youtube] api_key` | YouTube Data API v3 key | Google Cloud > APIs > YouTube Data API v3 > Credentials |
+| `[email] app_password` | Google App Password used to send the congratulations emails | see "Congratulations emails" below |
 | `[apify] token` | fallback scraper (or env `APIFY_TOKEN`) | Apify console > Settings > Integrations |
 | `[linkedin] username/password` | DUMMY account only | you create it (plan Task 2) |
 | `[instagram] username/password` | DUMMY account only; session saved in `sessions/` | you create it |
@@ -62,6 +63,38 @@ static), view models in `hiring/board.py`, verdicts in `hiring/verdict.py`.
 - **How we score**: the rubric in one card, with **Edit scoring** below it (saves `rubric.toml`, then rescores).
 - **Settings**: per platform, read LinkedIn, Instagram and X with the free reader or with Apify; YouTube always
   uses the official API. The Apify token is stored in `secrets.toml`.
+
+### Congratulations emails
+
+Shortlisted candidates can be sent a congratulations email from **harshita@grade.capital** (display name "Harshita
+Raikwar"), through Google Workspace SMTP (`smtp.gmail.com`, port 587, STARTTLS). No CC or BCC.
+
+**One-time setup: create the Google App Password**
+1. Sign in to the Google account harshita@grade.capital and turn on **2-Step Verification**
+   (myaccount.google.com, Security).
+2. Open **myaccount.google.com/apppasswords**, name it e.g. "Hiring app" and create it. Google shows 16 letters.
+3. If the page is missing or says the setting is not available, a Workspace admin has to allow it (Admin console,
+   Security, Authentication, 2-Step Verification must be on for the user; and App Passwords must not be blocked).
+4. In the web app open **Settings, Email**, paste the App Password and press **Save email settings**. It is stored only
+   in `secrets.toml` under `[email] app_password` and is never shown again (the page only says "Password saved: yes").
+5. Type your own address under "Send test email to" and press **Send test email to myself** to check it works.
+
+**Using it**
+- The message (subject and body, with `{first_name}`, `{name}`, `{role}`) is edited on the Settings page and saved in
+  `email_template.toml`, which is committed with the defaults. The first name is the first word of the candidate's
+  name, title-cased. Edit the "next steps" sentence before the first real send.
+- On the Candidates board, open the **Shortlisted** tab and press **Email shortlisted (N)**, where N is the number of
+  shortlisted candidates not yet emailed. A dialog shows the exact email (to, subject, body) for one candidate and the
+  full recipient list; nothing is sent until you press **Send**.
+- In a shortlisted candidate's side panel, **Send congratulations email** emails just that person. If they were already
+  emailed it says **Send again**, which asks for its own confirmation.
+- Emails go out one by one, about a second apart. One failure does not stop the rest; the result shows how many were
+  sent and how many failed, with the reasons. Candidates without an email address are skipped and listed.
+- Every attempt is logged in the `emails` table (`candidate_key`, `to_addr`, `subject`, `status` sent/failed,
+  `error`, `sent_at`). Nobody is emailed twice by accident: bulk send skips anyone already sent, and failed ones are
+  retried next time. Cards, the side panel and the Table view (Email column) show "Congratulations email sent · 18 Dec,
+  4:30 PM" or "Email failed: reason".
+- Without a saved App Password the buttons say "Add the email password in Settings first".
 
 Decisions live in the `decisions` table (`candidate_key`, `status` = shortlisted / maybe / rejected or empty for
 "to review", `note`, `decided_at`). Candidates are never deleted by the app.

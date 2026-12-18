@@ -64,3 +64,53 @@ def saved_token(secrets_path: Path | None = None) -> str:
         return (tomllib.loads(p.read_text(encoding="utf-8")).get("apify") or {}).get("token", "") or ""
     except Exception:  # noqa: BLE001
         return ""
+
+
+# ---------------------------------------------------------------- per platform: "free" or "apify"
+CHOICES = ("free", "apify")
+
+
+def collector_choice(config: dict, platform: str) -> str:
+    """'apify' if the platform is read through Apify, else 'free'. YouTube is always 'official_api'."""
+    if platform not in FREE:
+        return "official_api"
+    return "apify" if config["collectors"].get(platform) == "apify" else "free"
+
+
+def _save_token(token: str | None, secrets_path: Path) -> None:
+    if token is not None and token.strip():
+        if not secrets_path.exists():
+            secrets_path.write_text("", encoding="utf-8")
+        secrets_path.write_text(_set_key_in_section(secrets_path.read_text(encoding="utf-8"), "apify", "token",
+                                                    token.strip()), encoding="utf-8")
+
+
+def set_collector(platform: str, choice: str, config_path: Path | None = None,
+                  secrets_path: Path | None = None) -> None:
+    """Read one platform (linkedin / instagram / x) with the free reader or with Apify. Edits config.toml line by
+    line so comments survive. Choosing Apify needs a saved token."""
+    config_path = config_path or ROOT / "config.toml"
+    secrets_path = secrets_path or ROOT / "secrets.toml"
+    if platform not in FREE:
+        raise ValueError(f"{platform!r} cannot be switched; choose one of {', '.join(FREE)}.")
+    if choice not in CHOICES:
+        raise ValueError(f"choice must be 'free' or 'apify', got {choice!r}")
+    if choice == "apify" and not saved_token(secrets_path):
+        raise ValueError("Add the Apify token before choosing Apify.")
+    cfg = config_path.read_text(encoding="utf-8")
+    cfg = _set_key_in_section(cfg, "collectors", platform, "apify" if choice == "apify" else FREE[platform])
+    config_path.write_text(cfg, encoding="utf-8")
+
+
+def set_collectors(choices: dict[str, str], token: str | None = None, config_path: Path | None = None,
+                   secrets_path: Path | None = None) -> None:
+    """Save the token (if given), then apply each platform's choice. Validates everything before writing config."""
+    secrets_path = secrets_path or ROOT / "secrets.toml"
+    _save_token(token, secrets_path)
+    for platform, choice in choices.items():
+        if platform not in FREE or choice not in CHOICES:
+            raise ValueError(f"Unknown choice {choice!r} for {platform!r}.")
+        if choice == "apify" and not saved_token(secrets_path):
+            raise ValueError("Add the Apify token before choosing Apify.")
+    for platform, choice in choices.items():
+        set_collector(platform, choice, config_path, secrets_path)

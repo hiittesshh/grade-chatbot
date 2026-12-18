@@ -68,8 +68,10 @@ class InstagramCollector(Collector):
                  "is_business_account": prof.is_business_account}
         cutoff = utcnow() - timedelta(days=self.window_days)
         posts = []
-        for p in prof.get_posts():
-            self.pacer.wait()
+        for i, p in enumerate(prof.get_posts()):
+            # Instagram returns posts 12 per request: pause per page, not per post.
+            if i and i % 12 == 0:
+                self.pacer.wait()
             if p.date_utc.replace(tzinfo=cutoff.tzinfo) < cutoff:
                 # pinned posts can be out of order; stop after first old unpinned post
                 if not getattr(p, "is_pinned", False):

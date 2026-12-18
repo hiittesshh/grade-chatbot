@@ -24,6 +24,7 @@ class RunStats:
     resume_calls: int = 0
     judge_calls: int = 0
     pending_tasks: int = 0
+    verdict_tasks: int = 0
     errors: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -33,6 +34,9 @@ class RunStats:
         if self.pending_tasks:
             s += (f"\n{self.pending_tasks} AI task(s) awaiting assessment in assess/pending "
                   f"(see: python -m hiring pending). After they are answered: python -m hiring ingest")
+        if self.verdict_tasks:
+            s += (f"\n{self.verdict_tasks} verdict task(s) awaiting assessment (a short summary for candidates whose "
+                  f"other AI work is done).")
         if self.errors:
             s += "\nERRORS:\n  " + "\n  ".join(self.errors)
         return s
@@ -183,11 +187,15 @@ def run_candidates(cands: list, config: dict, secrets: dict, refresh: bool = Fal
                 tasks.append(t)
             tasks += _judge_step(conn, d["key"], d, fetches, client, config, stats, files)
             if files:
-                assess.sync_pending(config, d["key"], d.get("name") or "", tasks)
+                # keep an outstanding verdict task while nothing else is due; it is refreshed after scoring
+                keep = tasks or [t for t in assess.pending_tasks(config, d["key"]) if t.get("task") == "verdict"]
+                assess.sync_pending(config, d["key"], d.get("name") or "", keep)
                 stats.pending_tasks += len(tasks)
         except Exception as e:  # noqa: BLE001  one bad candidate must not stop the run
             stats.errors.append(f"{d['key']}: {type(e).__name__}: {e}")
     rescore_conn(conn, config, rubric)
+    if files:
+        stats.verdict_tasks = assess.sync_verdict_tasks(conn, config)
     return stats
 
 

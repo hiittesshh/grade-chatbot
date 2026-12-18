@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import content, db, resume as resume_mod, scoring
+from . import content, db, resume as resume_mod, scoring, verdict as verdict_mod
 
 MODEL_NAME = "claude-code"
 JUDGED_PLATFORMS = ("linkedin", "instagram")
@@ -47,6 +47,46 @@ def content_task(platform: str, posts: list, input_hash: str) -> dict:
     return {"task": f"content:{platform}", "input_hash": input_hash, "instructions": content.SYSTEM,
             "inputs": {"platform": platform, "post_count": len(shown), "posts": content.posts_body(posts)},
             "answer_schema": content.ANSWER_SCHEMA}
+
+
+def verdict_task(summary: dict, input_hash: str) -> dict:
+    return {"task": "verdict", "input_hash": input_hash, "instructions": verdict_mod.SYSTEM,
+            "inputs": {"score_summary": summary}, "answer_schema": verdict_mod.ANSWER_SCHEMA}
+
+
+def _window(config: dict) -> int:
+    return config.get("general", {}).get("window_days", 90)
+
+
+def pending_tasks(config: dict, key: str) -> list[dict]:
+    """Tasks currently in assess/pending/<key>.json (empty if none or unreadable)."""
+    pend, _, _ = _dirs(config)
+    path = pend / (safe_name(key) + ".json")
+    try:
+        return list(json.loads(path.read_text(encoding="utf-8")).get("tasks", []))
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def sync_verdict_tasks(conn, config: dict) -> int:
+    """Give every scored candidate with no other AI task outstanding a "verdict" task, unless Claude's stored
+    verdict already matches the current score summary. Returns the number of verdict tasks now pending."""
+    n = 0
+    for key in db.all_candidate_keys(conn):
+        sc = db.load_score(conn, key)
+        if sc is None or any(f["code"] == "ai_pending" for f in sc["flags"]):
+            continue
+        others = [t for t in pending_tasks(config, key) if t.get("task") != "verdict"]
+        if others:
+            continue
+        v = verdict_mod.for_candidate(conn, key, _window(config))
+        cand = db.candidate_row(conn, key)
+        if v["source"] == "claude":
+            sync_pending(config, key, cand.get("name") or "", [])
+            continue
+        sync_pending(config, key, cand.get("name") or "", [verdict_task(v["summary"], v["input_hash"])])
+        n += 1
+    return n
 
 
 def sync_pending(config: dict, key: str, name: str, tasks: list[dict]) -> bool:
@@ -106,6 +146,7 @@ class IngestReport:
     rejected: list[tuple[str, str, str]] = field(default_factory=list)     # (file, task, reason)
     still_pending: list[dict] = field(default_factory=list)
     rescored: int = 0
+    verdict_tasks: int = 0
 
     def summary(self) -> str:
         L = [f"Accepted: {len(self.accepted)}"]
@@ -115,6 +156,9 @@ class IngestReport:
         L.append(f"Still pending: {len(self.still_pending)} candidate(s)")
         L += [f"  . {p['key']}: {', '.join(p['tasks'])}  ({p['path']})" for p in self.still_pending]
         L.append(f"Rescored {self.rescored} candidates.")
+        if self.verdict_tasks:
+            L.append(f"{self.verdict_tasks} verdict task(s) now pending (written once a candidate's other AI tasks "
+                     "are answered): assess them, then run ingest again.")
         if self.rejected:
             L.append("Rejected answers stay in assess/done/ with a .error.txt beside them: fix and run ingest again.")
         return "\n".join(L)
@@ -158,6 +202,17 @@ def _apply(conn, config: dict, key: str, task: str, input_hash: str, answer) -> 
         n = min(len(res.posts), content.MAX_POSTS) if res and res.posts else None
         j = content.parse_judgement(answer, n)
         db.save_judgement(conn, key, plat, stored[0], {**j, "model": MODEL_NAME})
+    elif task == "verdict":
+        sc = db.load_score(conn, key)
+        if sc is None:
+            raise ValueError("candidate is not scored yet (run the pipeline first)")
+        if any(f["code"] == "ai_pending" for f in sc["flags"]):
+            raise ValueError("the candidate's other AI tasks are not answered yet; answer those first")
+        current = verdict_mod.for_candidate(conn, key, _window(config))
+        if current["input_hash"] != input_hash:
+            raise ValueError("stale: the score changed since this task was written (input_hash mismatch); "
+                             "use the current pending file")
+        db.save_verdict(conn, key, input_hash, {**verdict_mod.validate(answer), "model": MODEL_NAME})
     else:
         raise ValueError(f"unknown task {task!r}")
 
@@ -217,6 +272,7 @@ def ingest(conn, config: dict, rubric: dict | None = None) -> IngestReport:
             err.unlink(missing_ok=True)
         _drop_answered(config, key, ok_tasks)
     rep.rescored = len(pipeline.rescore_conn(conn, config, rubric))
+    rep.verdict_tasks = sync_verdict_tasks(conn, config)
     rep.still_pending = list_pending(config)
     return rep
 

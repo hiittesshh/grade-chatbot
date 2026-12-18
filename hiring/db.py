@@ -25,7 +25,14 @@ CREATE TABLE IF NOT EXISTS judgements (
   PRIMARY KEY (candidate_key, platform));
 CREATE TABLE IF NOT EXISTS scores (
   candidate_key TEXT PRIMARY KEY, total REAL, eligible INTEGER, rank INTEGER, result_json TEXT, scored_at TEXT);
+CREATE TABLE IF NOT EXISTS decisions (
+  candidate_key TEXT PRIMARY KEY, status TEXT CHECK (status IS NULL OR status IN ('shortlisted','maybe','rejected')),
+  note TEXT, decided_at TEXT);
+CREATE TABLE IF NOT EXISTS verdicts (
+  candidate_key TEXT PRIMARY KEY, input_hash TEXT, verdict_json TEXT, written_at TEXT);
 """
+
+DECISIONS = ("shortlisted", "maybe", "rejected")
 
 
 def now_iso() -> str:
@@ -40,7 +47,7 @@ def resolve(path: str | Path) -> Path:
 def connect(db_path: str | Path) -> sqlite3.Connection:
     p = resolve(db_path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(p)
+    conn = sqlite3.connect(p, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     return conn
@@ -142,3 +149,43 @@ def load_score(conn, key: str) -> Optional[dict]:
     d["rank"] = r["rank"]
     d["scored_at"] = r["scored_at"]
     return d
+
+
+# ---------------------------------------------------------------- decisions (no status = "to review")
+def set_decision(conn, key: str, status: Optional[str]) -> None:
+    """Set shortlisted / maybe / rejected, or None to send the candidate back to "to review". Keeps any note."""
+    if status is not None and status not in DECISIONS:
+        raise ValueError(f"status must be one of {DECISIONS} or None, got {status!r}")
+    conn.execute("""INSERT INTO decisions (candidate_key, status, note, decided_at) VALUES (?,?,NULL,?)
+                    ON CONFLICT(candidate_key) DO UPDATE SET status=excluded.status, decided_at=excluded.decided_at""",
+                 (key, status, now_iso() if status else None))
+    conn.commit()
+
+
+def set_note(conn, key: str, note: str) -> None:
+    """Free-text note about the candidate; works with or without a decision."""
+    conn.execute("""INSERT INTO decisions (candidate_key, status, note, decided_at) VALUES (?,NULL,?,NULL)
+                    ON CONFLICT(candidate_key) DO UPDATE SET note=excluded.note""", (key, note.strip() or None))
+    conn.commit()
+
+
+def get_decision(conn, key: str) -> dict:
+    """-> {"status": str|None, "note": str|None, "decided_at": str|None}."""
+    r = conn.execute("SELECT status, note, decided_at FROM decisions WHERE candidate_key=?", (key,)).fetchone()
+    return dict(r) if r else {"status": None, "note": None, "decided_at": None}
+
+
+def all_decisions(conn) -> dict[str, dict]:
+    return {r["candidate_key"]: {"status": r["status"], "note": r["note"], "decided_at": r["decided_at"]}
+            for r in conn.execute("SELECT * FROM decisions")}
+
+
+# ---------------------------------------------------------------- AI-written verdicts
+def save_verdict(conn, key: str, input_hash: str, v: dict) -> None:
+    conn.execute("INSERT OR REPLACE INTO verdicts VALUES (?,?,?,?)", (key, input_hash, json.dumps(v), now_iso()))
+    conn.commit()
+
+
+def get_verdict(conn, key: str) -> Optional[tuple[str, dict]]:
+    r = conn.execute("SELECT * FROM verdicts WHERE candidate_key=?", (key,)).fetchone()
+    return (r["input_hash"], json.loads(r["verdict_json"])) if r else None

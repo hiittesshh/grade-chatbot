@@ -131,8 +131,10 @@ def test_ingest_accepts_valid_and_scores_update(env):
     assert db.get_judgements(conn, "asha@example.com")["linkedin"][1]["model"] == "claude-code"
     done = tmp / "assess" / "done"
     assert not list(done.glob("*.json")) and list((tmp / "assess" / "archive").glob("*.json"))
-    assert not pending_file(tmp).exists()
-    assert "Accepted: 3" in rep.summary()
+    # the resume and content tasks are gone; only the follow-up verdict task is pending now
+    left = json.loads(pending_file(tmp).read_text(encoding="utf-8"))["tasks"]
+    assert [t["task"] for t in left] == ["verdict"]
+    assert "Accepted: 3" in rep.summary() and "verdict task" in rep.summary()
 
 
 def test_invalid_answer_rejected_with_error_file(env):

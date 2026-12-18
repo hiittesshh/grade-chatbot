@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS decisions (
   note TEXT, decided_at TEXT);
 CREATE TABLE IF NOT EXISTS verdicts (
   candidate_key TEXT PRIMARY KEY, input_hash TEXT, verdict_json TEXT, written_at TEXT);
+CREATE TABLE IF NOT EXISTS emails (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, candidate_key TEXT NOT NULL, to_addr TEXT NOT NULL, subject TEXT,
+  status TEXT NOT NULL CHECK (status IN ('sent','failed')), error TEXT, sent_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS emails_by_candidate ON emails (candidate_key);
 """
 
 DECISIONS = ("shortlisted", "maybe", "rejected")
@@ -203,3 +207,24 @@ def save_verdict(conn, key: str, input_hash: str, v: dict) -> None:
 def get_verdict(conn, key: str) -> Optional[tuple[str, dict]]:
     r = conn.execute("SELECT * FROM verdicts WHERE candidate_key=?", (key,)).fetchone()
     return (r["input_hash"], json.loads(r["verdict_json"])) if r else None
+
+
+# ---------------------------------------------------------------- congratulations emails (a log; rows are never edited)
+def record_email(conn, key: str, to_addr: str, subject: str, status: str, error: Optional[str] = None) -> None:
+    if status not in ("sent", "failed"):
+        raise ValueError("status must be 'sent' or 'failed'")
+    conn.execute("INSERT INTO emails (candidate_key, to_addr, subject, status, error, sent_at) VALUES (?,?,?,?,?,?)",
+                 (key, to_addr, subject, status, error, now_iso()))
+    conn.commit()
+
+
+def email_states(conn) -> dict[str, dict]:
+    """candidate_key -> {"sent": latest sent row or None, "failed": latest failed row or None}."""
+    out: dict[str, dict] = {}
+    for r in conn.execute("SELECT * FROM emails ORDER BY id"):
+        out.setdefault(r["candidate_key"], {"sent": None, "failed": None})[r["status"]] = dict(r)
+    return out
+
+
+def email_sent(conn, key: str) -> bool:
+    return conn.execute("SELECT 1 FROM emails WHERE candidate_key=? AND status='sent' LIMIT 1", (key,)).fetchone() is not None

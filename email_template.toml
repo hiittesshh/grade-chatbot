@@ -1,0 +1,18 @@
+# Congratulations email. Not secret; edit on the Settings page or here.
+# Placeholders: {first_name}, {name}, {role}. The App Password is NOT here (secrets.toml, [email]).
+
+sender_address = "harshita@grade.capital"
+sender_name = "Harshita Raikwar"
+role = "Social Presence Officer"
+subject = "You've been shortlisted for Social Presence Officer at Grade Capital"
+body = """
+Hi {first_name},
+
+Thank you for applying for the Social Presence Officer role at Grade Capital.
+
+We're happy to let you know you've been shortlisted for the next round. Our team will reach out to you shortly with the next steps.
+
+Warm regards,
+Harshita Raikwar
+Grade Capital
+"""

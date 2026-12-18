@@ -114,3 +114,29 @@ def set_collectors(choices: dict[str, str], token: str | None = None, config_pat
             raise ValueError("Add the Apify token before choosing Apify.")
     for platform, choice in choices.items():
         set_collector(platform, choice, config_path, secrets_path)
+
+
+# ---------------------------------------------------------------- email: the Google App Password lives only in secrets.toml
+def saved_email_password(secrets_path: Path | None = None) -> str:
+    import tomllib
+    p = secrets_path or ROOT / "secrets.toml"
+    if not p.exists():
+        return ""
+    try:
+        return (tomllib.loads(p.read_text(encoding="utf-8")).get("email") or {}).get("app_password", "") or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def set_email_password(password: str, secrets_path: Path | None = None) -> None:
+    """Save the App Password under [email] app_password, line by line (comments survive). Google shows it in
+    groups of four with spaces; the spaces are not part of it."""
+    pw = "".join(password.split())
+    if not pw:
+        raise ValueError("The password is empty.")
+    if '"' in pw or "\\" in pw or not pw.isprintable():
+        raise ValueError("The password has characters that cannot be saved. Paste the 16-letter App Password.")
+    p = secrets_path or ROOT / "secrets.toml"
+    if not p.exists():
+        p.write_text("", encoding="utf-8")
+    p.write_text(_set_key_in_section(p.read_text(encoding="utf-8"), "email", "app_password", pw), encoding="utf-8")

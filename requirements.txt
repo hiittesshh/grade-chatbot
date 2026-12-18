@@ -1,0 +1,12 @@
+anthropic>=2.0
+pandas>=2.2
+openpyxl>=3.1
+pypdf>=5.0
+python-docx>=1.1
+requests>=2.32
+streamlit>=1.40
+instaloader>=4.14
+twscrape>=0.17
+linkedin-api>=2.3
+playwright>=1.48
+pytest>=8.0

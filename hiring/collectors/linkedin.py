@@ -40,11 +40,19 @@ def normalise(profile: dict, network: dict, posts: list[dict], handle: str,
                    bio=bio or name, is_company_account=is_company)
     out = []
     for p in posts:
+        # Company updates wrap the post as {"urn": ..., "value": {"com.linkedin.voyager.feed.render.UpdateV2": {...}}}
+        inner = next((v for k, v in (p.get("value") or {}).items() if k.endswith("UpdateV2")), None) \
+            if isinstance(p.get("value"), dict) else None
+        if isinstance(inner, dict):
+            p = {**inner, "urn": p.get("urn") or _dig(inner, "updateMetadata", "urn")}
         urn = p.get("urn") or _dig(p, "updateMetadata", "urn") or ""
         counts = _dig(p, "socialDetail", "totalSocialActivityCounts") or p.get("counts") or {}
         text = (_dig(p, "commentary", "text", "text") or p.get("text") or "")
         dt = parse_dt(p.get("date")) or urn_to_datetime(urn)
         media = p.get("media_type") or ""
+        if not media and isinstance(p.get("content"), dict):
+            keys = " ".join(p["content"].keys()).lower()
+            media = "video" if "video" in keys else "image" if ("image" in keys or "document" in keys) else ""
         ty = "video" if "video" in media else "image" if media else "text"
         out.append(Post(id=urn or str(len(out)), date=dt.isoformat() if dt else "", text=text, type=ty,
                         likes=to_int(counts.get("numLikes")), comments=to_int(counts.get("numComments")),

@@ -1,0 +1,892 @@
+[
+ {
+  "urn": "urn:li:activity:7539591465392459776",
+  "entityUrn": "urn:li:fs_feedUpdate:(V2&COMPANY_FEED,urn:li:activity:7539591465392459776)",
+  "id": "activity:7539591465392459776",
+  "permalink": "https://www.linkedin.com/feed/update/urn:li:activity:7539591465392459776",
+  "tracking": {
+   "requestId": "1f8f2d23-6de5-4144-993f-6c6147fa8943",
+   "trackingId": "RgX2liBC0wFAs/rXqOa70w=="
+  },
+  "value": {
+   "com.linkedin.voyager.feed.render.UpdateV2": {
+    "actor": {
+     "urn": "urn:li:company:2160857",
+     "image": {
+      "attributes": [
+       {
+        "miniCompany": {
+         "objectUrn": "urn:li:company:2160857",
+         "entityUrn": "urn:li:fs_miniCompany:2160857",
+         "name": "Zerodha",
+         "showcase": false,
+         "active": true,
+         "logo": {
+          "com.linkedin.common.VectorImage": {
+           "digitalmediaAsset": "urn:li:digitalmediaAsset:C4E0BAQFSq9MPnZ99Ow",
+           "isStandardDynamicRangeEnforced": true,
+           "artifacts": [
+            {
+             "width": 200,
+             "fileIdentifyingUrlPathSegment": "200_200/company-logo_200_200/0/1631331197142?e=1799280000&v=beta&t=IthaURfIbyLBxd15Uy_iTmu-uw1Sy6iIiBBUzMi5UuQ",
+             "expiresAt": 1799280000000,
+             "height": 200
+            },
+            {
+             "width": 100,
+             "fileIdentifyingUrlPathSegment": "100_100/company-logo_100_100/0/1631331197142?e=1799280000&v=beta&t=NxrC5GvaBKvN5YjZXLPNSTcJ2vWPiizxjjlXk5TiwfA",
+             "expiresAt": 1799280000000,
+             "height": 100
+            },
+            {
+             "width": 400,
+             "fileIdentifyingUrlPathSegment": "400_400/company-logo_400_400/0/1631331197142?e=1799280000&v=beta&t=XlANN7YPdKUU-WnEPJEblOUtYlYKXToMLQKuz67nI-I",
+             "expiresAt": 1799280000000,
+             "height": 400
+            }
+           ],
+           "rootUrl": "https://media.licdn.com/dms/image/v2/C4E0BAQFSq9MPnZ99Ow/company-logo_"
+          }
+         },
+         "universalName": "zerodha",
+         "dashCompanyUrn": "urn:li:fsd_company:2160857",
+         "trackingId": "ORj8MDlvTja1NdkzB7TkgQ=="
+        },
+        "sourceType": "COMPANY_LOGO"
+       }
+      ],
+      "accessibilityTextAttributes": []
+     },
+     "name": {
+      "textDirection": "FIRST_STRONG",
+      "attributes": [
+       {
+        "miniCompany": {
+         "objectUrn": "urn:li:company:2160857",
+         "entityUrn": "urn:li:fs_miniCompany:2160857",
+         "name": "Zerodha",
+         "showcase": false,
+         "active": true,
+         "logo": {
+          "com.linkedin.common.VectorImage": {
+           "digitalmediaAsset": "urn:li:digitalmediaAsset:C4E0BAQFSq9MPnZ99Ow",
+           "isStandardDynamicRangeEnforced": true,
+           "artifacts": [
+            {
+             "width": 200,
+             "fileIdentifyingUrlPathSegment": "200_200/company-logo_200_200/0/1631331197142?e=1799280000&v=beta&t=IthaURfIbyLBxd15Uy_iTmu-uw1Sy6iIiBBUzMi5UuQ",
+             "expiresAt": 1799280000000,
+             "height": 200
+            },
+            {
+             "width": 100,
+             "fileIdentifyingUrlPathSegment": "100_100/company-logo_100_100/0/1631331197142?e=1799280000&v=beta&t=NxrC5GvaBKvN5YjZXLPNSTcJ2vWPiizxjjlXk5TiwfA",
+             "expiresAt": 1799280000000,
+             "height": 100
+            },
+            {
+             "width": 400,
+             "fileIdentifyingUrlPathSegment": "400_400/company-logo_400_400/0/1631331197142?e=1799280000&v=beta&t=XlANN7YPdKUU-WnEPJEblOUtYlYKXToMLQKuz67nI-I",
+             "expiresAt": 1799280000000,
+             "height": 400
+            }
+           ],
+           "rootUrl": "https://media.licdn.com/dms/image/v2/C4E0BAQFSq9MPnZ99Ow/company-logo_"
+          }
+         },
+         "universalName": "zerodha",
+         "dashCompanyUrn": "urn:li:fsd_company:2160857",
+         "trackingId": "ORj8MDlvTja1NdkzB7TkgQ=="
+        },
+        "start": 0,
+        "length": 7,
+        "type": "COMPANY_NAME"
+       }
+      ],
+      "text": "Zerodha",
+      "accessibilityText": "Zerodha"
+     },
+     "subDescription": {
+      "textDirection": "USER_LOCALE",
+      "attributes": [
+       {
+        "start": 5,
+        "length": 1,
+        "artDecoIcon": "IC_GLOBE_16DP",
+        "type": "ART_DECO_ICON"
+       }
+      ],
+      "text": "2h \u2022   ",
+      "accessibilityText": "2 hours ago"
+     },
+     "navigationContext": {
+      "actionTarget": "https://www.linkedin.com/company/zerodha/posts",
+      "trackingActionType": "viewAttributedCompany",
+      "accessibilityText": "View company: Zerodha"
+     },
+     "description": {
+      "textDirection": "USER_LOCALE",
+      "text": "626,590 followers",
+      "accessibilityText": "626,590 followers"
+     }
+    },
+    "dashEntityUrn": "urn:li:fsd_update:(urn:li:activity:7539591465392459776,COMPANY_FEED,DEBUG_REASON,DEFAULT,false)",
+    "updateMetadata": {
+     "urn": "urn:li:activity:7539591465392459776",
+     "actionsPosition": "ACTOR_COMPONENT",
+     "updateActions": {
+      "actions": [
+       {
+        "actionType": "SAVE",
+        "saveAction": {
+         "entityUrn": "urn:li:fs_saveAction:(SAVE,urn:li:activity:7539591465392459776)",
+         "saved": false,
+         "dashEntityUrn": "urn:li:fsd_saveState:(SAVE,urn:li:activity:7539591465392459776)"
+        },
+        "icon": {
+         "attributes": [
+          {
+           "sourceType": "SYSTEM_IMAGE",
+           "systemImage": "SYS_ICN_BOOKMARK_OUTLINE_MEDIUM"
+          }
+         ],
+         "accessibilityTextAttributes": []
+        },
+        "text": "Save"
+       },
+       {
+        "actionType": "SHARE_VIA",
+        "icon": {
+         "attributes": [
+          {
+           "sourceType": "SYSTEM_IMAGE",
+           "systemImage": "SYS_ICN_LINK_MEDIUM"
+          }
+         ],
+         "accessibilityTextAttributes": []
+        },
+        "text": "Copy link to post",
+        "url": "https://www.linkedin.com/posts/zerodha_weve-made-several-improvements-to-the-margin-activity-7539591465392459776-nRDk?utm_source=share&utm_medium=member_desktop&rcm=ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU"
+       },
+       {
+        "actionType": "REPORT",
+        "targetUrn": "urn:li:ugcPost:7539587188552855552",
+        "contentSource": "UGC_POST",
+        "authorUrn": "urn:li:company:2160857",
+        "icon": {
+         "attributes": [
+          {
+           "sourceType": "SYSTEM_IMAGE",
+           "systemImage": "SYS_ICN_REPORT_MEDIUM"
+          }
+         ],
+         "accessibilityTextAttributes": []
+        },
+        "secondaryAction": {
+         "actionType": "HIDE_UPDATE",
+         "targetUrn": "urn:li:activity:7539591465392459776",
+         "icon": {
+          "attributes": [
+           {
+            "sourceType": "SYSTEM_IMAGE",
+            "systemImage": "SYS_ICN_VISIBILITY_OFF_MEDIUM"
+           }
+          ],
+          "accessibilityTextAttributes": []
+         },
+         "text": "Hide this post",
+         "confirmationAction": {
+          "description": {
+           "textDirection": "USER_LOCALE",
+           "text": "You'll no longer see this post in your feed."
+          },
+          "undoable": true,
+          "title": {
+           "textDirection": "USER_LOCALE",
+           "text": "Post removed"
+          }
+         }
+        },
+        "text": "Report post",
+        "confirmationAction": {
+         "description": {
+          "textDirection": "USER_LOCALE",
+          "text": "We appreciate you letting us know"
+         },
+         "undoable": false,
+         "title": {
+          "textDirection": "USER_LOCALE",
+          "text": "Thank you for your report"
+         }
+        }
+       }
+      ],
+      "entityUrn": "urn:li:fs_updateV2Actions:(urn:li:activity:7539591465392459776,COMPANY_FEED,EMPTY,-,-)",
+      "dashEntityUrn": "urn:li:fsd_updateActions:(urn:li:activity:7539591465392459776,COMPANY_FEED,EMPTY,urn:li:reason:-,urn:li:adCreative:-)"
+     },
+     "actionTriggerEnabled": false,
+     "detailPageType": "FEED_DETAIL",
+     "shareAudience": "PUBLIC",
+     "shareUrn": "urn:li:ugcPost:7539587188552855552",
+     "excludedFromSeen": false,
+     "rootShare": true,
+     "trackingData": {
+      "requestId": "1f8f2d23-6de5-4144-993f-6c6147fa8943",
+      "trackingId": "RgX2liBC0wFAs/rXqOa70w=="
+     }
+    },
+    "socialContent": {
+     "shareUrl": "https://www.linkedin.com/posts/zerodha_weve-made-several-improvements-to-the-margin-activity-7539591465392459776-nRDk?utm_source=combined_share_message&utm_medium=member_desktop&rcm=ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU",
+     "updateSaveActionToolTipLegoTrackingToken": "ontEt4ZmgSl9gAdBiCNJsDBIgTdnd6FBjP1Wp4ZPcSdje7EQukpdoQdIrn11mB9Pj6hJsnxekSVVdkdPtCMStkRIgTd6kCRMiSxksQx9jS51r4dMu6MTsB5ajS58oSVLkSNjrDxAdDh6mAdOqkBFt4ZmgSl9gAdBkmN4sA4VrCZFr5dPj6N4sTFIgSlgdkdQgBFIrTFErD5clBdKizlJskJqgD12r3pMsmcPoQQMcSddc3dzjj0PoQRHcShdc7Fzlj1GoRoQrmZkpSRzkCJgrQVLuCheikZxi3wPoR51cSdiikZxi6djsAJEh7dcjAdxtAlTclh2dD14r3pQqmJesTxMrD1SdldLkk9jsAJqr79UgAdOtD1Js49EgS5NhkQOl48Ss4hIdDgTelhOkz54d69zrCZjr5dKu6gSt4pqgT97pTwOemdKs4hirn1bq6VFgjBeck5IgT1Ur3tOkkpVem5Pc7dUt6RMoCNJtmB9u712r3pMtChksDF2rmZ9mA9Lu3BkrA9UdTd2emVNiCN3sB5Ah65Chj0Nk4VjsB4Vjz51r4dMu6MTsB56czpxkmtLjj4TsApArmZhgBdOiQ8Qs6BPtThcgCVLh6N3sQZduz9OrSRMgCxjrB1qkSZ6djpOtzBJrQZqr71lcmVMjQ9JsA9mdDhgemwTkzB4sBtdrn5npSVQiSx3sTwVr71gmCRQjShJs5tDrn13dmRQimx4oS56pPB3r6RMglFisQNArn5UjBdKujl3sTpIdDldr4dPhB9Js4JEl7d8ikZxgmN3s7xIdT9hemwUkzB4sBtdrn5npSVQiSx3sTwVr71gmCRQjShJs5tzrCZjr5dKu6gSt4pqgT8ZrClHrTgCgl94jBlkfmVLqnhxoSBIs711pmdOtmZP"
+    },
+    "entityUrn": "urn:li:fs_updateV2:(urn:li:activity:7539591465392459776,COMPANY_FEED,DEBUG_REASON,DEFAULT,false)",
+    "content": {
+     "com.linkedin.voyager.feed.render.LinkedInVideoComponent": {
+      "headlineBackgroundColor": "DEFAULT",
+      "saveAction": {
+       "entityUrn": "urn:li:fs_saveAction:(SAVE,urn:li:activity:7539591465392459776)",
+       "saved": false,
+       "dashEntityUrn": "urn:li:fsd_saveState:(SAVE,urn:li:activity:7539591465392459776)"
+      },
+      "nonMemberActorUrn": "urn:li:fsd_company:2160857",
+      "videoPlayMetadata": {
+       "thumbnail": {
+        "artifacts": [
+         {
+          "width": 640,
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+          "fileIdentifyingUrlPathSegment": "low/B4DaKICC4uKYBI-/0/1797578645663?e=1798192800&v=beta&t=ICPSN615ye-dmQMZPOdeI4BWMAxftTIxyJD18GknbiI",
+          "expiresAt": 1798192800000,
+          "height": 360
+         },
+         {
+          "width": 1280,
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+          "fileIdentifyingUrlPathSegment": "high/B4DaKICC4uKYBM-/0/1797578645663?e=1798192800&v=beta&t=wB4x6CY-lGi4wMGxE4ptRpKxanhUtzUp5EHwVZw7yDw",
+          "expiresAt": 1798192800000,
+          "height": 720
+         }
+        ],
+        "rootUrl": "https://media.licdn.com/dms/image/v2/D4D05AQE1bV9-n4wohA/videocover-"
+       },
+       "gifThumbnail": {
+        "artifacts": [
+         {
+          "width": 640,
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+          "fileIdentifyingUrlPathSegment": "https://dms.licdn.com/playlist/vid/v2/D4D05AQE1bV9-n4wohA/video-gif-5sec-360/B4DaKICC4uKYCU-/0/1797578645663?e=1798192800&v=beta&t=1jqG2Ey4fGZQ3cBoZXA1OPDAV2vdNMXLPuDqMwT1348",
+          "expiresAt": 1798192800000,
+          "height": 360
+         }
+        ],
+        "rootUrl": ""
+       },
+       "progressiveStreams": [
+        {
+         "streamingLocations": [
+          {
+           "url": "https://dms.licdn.com/playlist/vid/v2/D4D05AQE1bV9-n4wohA/mp4-720p-30fp-crf28/B4DaKICC4uKYB8-/0/1797578676120?e=1798192800&v=beta&t=WG8YqdNFw3adIWJEV9R-8WrkuvGDRu1kUKqdCgZQ-Xw",
+           "expiresAt": 1798192800000
+          }
+         ],
+         "size": 0,
+         "bitRate": 488186,
+         "width": 1280,
+         "mediaType": "video/mp4",
+         "height": 720
+        },
+        {
+         "streamingLocations": [
+          {
+           "url": "https://dms.licdn.com/playlist/vid/v2/D4D05AQE1bV9-n4wohA/mp4-640p-30fp-crf28/B4DaKICC4uKYB4-/0/1797578676121?e=1798192800&v=beta&t=_XS6vzfwI5C17qtjqHruWh-ZaKF2tWJnF7K9-4Yhr70",
+           "expiresAt": 1798192800000
+          }
+         ],
+         "size": 0,
+         "bitRate": 363081,
+         "width": 1138,
+         "mediaType": "video/mp4",
+         "height": 640
+        }
+       ],
+       "transcripts": [
+        {
+         "captionFormat": "WEBVTT",
+         "locale": {
+          "country": "US",
+          "language": "en"
+         },
+         "captionFile": "https://dms.licdn.com/playlist/vid/v2/D4D05AQE1bV9-n4wohA/video-auto-caption-webvtt-acs-singleton/B4DaKICC4uKYEA-/0/1797578792431?e=1798192800&v=beta&t=lIOdoYRQo4ZYJABjS_bgpHKbgViZTEIhBvDVp9O6u40",
+         "isAutogenerated": true
+        },
+        {
+         "captionFormat": "SRT",
+         "locale": {
+          "country": "US",
+          "language": "en"
+         },
+         "captionFile": "https://dms.licdn.com/playlist/vid/v2/D4D05AQE1bV9-n4wohA/video-auto-caption-srt-acs-singleton/B4DaKICC4uKYD4-/0/1797578792491?e=1798192800&v=beta&t=aX5gDLzmoFy3Z-WLN-vniHZSmocQWBMAZQk9_MbgnCc",
+         "isAutogenerated": true
+        }
+       ],
+       "aspectRatio": 1.7777778,
+       "media": "urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+       "adaptiveStreams": [
+        {
+         "initialBitRate": 2390914,
+         "protocol": "HLS",
+         "mediaType": "application/vnd.apple.mpegURL",
+         "masterPlaylists": [
+          {
+           "url": "https://dms.licdn.com/playlist/vid/dynamic/D4D05AQE1bV9-n4wohA/CeJxzMnFJ9PZ0djYp9Y50KdbVcQLzXUO9gNDRFcaHygciyUe4Bzo6osmHovEj0fjZugDJFB8R?e=1798192800&v=beta&t=ZrQn-NJZor8Qgp5AfcX8KY4z62j-bx6-FzNVImESnz8",
+           "expiresAt": 1798192800000
+          }
+         ]
+        },
+        {
+         "initialBitRate": 2390914,
+         "protocol": "DASH",
+         "mediaType": "application/dash+xml",
+         "masterPlaylists": [
+          {
+           "url": "https://dms.licdn.com/playlist/vid/dash/D4D05AQE1bV9-n4wohA/CeJxzMnFJ9PZ0djYp9Y50KdbVcQLzXUO9gNDRFcaHygciyUe4Bzo6osmHovEj0fjZugDJFB8R?e=1798192800&v=beta&t=JmRrKR92ZtdlODEO0sOfk92bnje-V_XXnmimsJNhtAg",
+           "expiresAt": 1798192800000
+          }
+         ]
+        }
+       ],
+       "duration": 321466,
+       "thumbnailWithPlayButton": {
+        "artifacts": [
+         {
+          "width": 1280,
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+          "fileIdentifyingUrlPathSegment": "https://dms.licdn.com/playlist/vid/v2/D4D05AQE1bV9-n4wohA/thumbnail-with-play-button-overlay-high/B4DaKICC4uKYC4-/0/1797578645663?e=1798192800&v=beta&t=uNSsvYHl8iRhPNKfQi7AX7VewUjueYKwiIeeAIuNuFI",
+          "expiresAt": 1798192800000,
+          "height": 720
+         }
+        ],
+        "rootUrl": ""
+       },
+       "entityUrn": "urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+       "provider": "UGC",
+       "firstFrameThumbnail": {
+        "artifacts": [
+         {
+          "width": 640,
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+          "fileIdentifyingUrlPathSegment": "low/B4DaKICC4uKYBU-/0/1797578645663?e=1798192800&v=beta&t=BgddSJJ1GDmXnxUH735c81032ZF60XZ5WZS1Ksd8q0Q",
+          "expiresAt": 1798192800000,
+          "height": 360
+         },
+         {
+          "width": 1280,
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:urn:li:digitalmediaAsset:D4D05AQE1bV9-n4wohA",
+          "fileIdentifyingUrlPathSegment": "high/B4DaKICC4uKYBQ-/0/1797578645663?e=1798192800&v=beta&t=3SkLdllW89H0_JKsc4wJS1IMT-nJd9Iw3Pa1oUgw7uM",
+          "expiresAt": 1798192800000,
+          "height": 720
+         }
+        ],
+        "rootUrl": "https://dms.licdn.com/playlist/vid/v2/D4D05AQE1bV9-n4wohA/videocover-firstframe-"
+       },
+       "trackingId": "RgX2liBC0wFAs/rXqOa70w=="
+      },
+      "mediaDisplayVariant": "CLASSIC",
+      "tapTargets": []
+     }
+    },
+    "commentary": {
+     "numLines": 3,
+     "text": {
+      "textDirection": "FIRST_STRONG",
+      "text": "We've made several improvements to the Margin Trading Facility (MTF) over the last few months.\n\nHere's what's changed:\n\n- You no longer need DDPI or POA to use MTF.\n\n- A dedicated MTF P&L report now shows your profits and losses along with interest paid.\n\n- MTF is now available on both NSE and BSE.\n\n- We've increased funding limits and expanded the list of eligible securities to over 1,400 and more.\n\nHere's all you need to know\ud83d\udc47"
+     }
+    },
+    "socialDetail": {
+     "reactionElements": [],
+     "dashEntityUrn": "urn:li:fsd_socialDetail:(urn:li:ugcPost:7539587188552855552,urn:li:ugcPost:7539587188552855552,urn:li:highlightedReply:-)",
+     "comments": {
+      "paging": {
+       "start": 0,
+       "count": 0,
+       "total": 0,
+       "links": []
+      },
+      "elements": []
+     },
+     "socialPermissions": {
+      "dashEntityUrn": "urn:li:fsd_socialPermissions:(urn:li:ugcPost:7539587188552855552,urn:li:fsd_profile:ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU)",
+      "canPostComments": true,
+      "entityUrn": "urn:li:fs_socialPermissions:(urn:li:ugcPost:7539587188552855552,urn:li:fs_profile:(ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU,en_US))",
+      "messagePermission": "PUBLIC",
+      "canShare": true,
+      "canReact": true
+     },
+     "showPremiumAnalytics": false,
+     "hideFirstPrompt": true,
+     "liked": false,
+     "showShareButton": true,
+     "totalShares": 0,
+     "urn": "urn:li:ugcPost:7539587188552855552",
+     "threadId": "ugcPost:7539587188552855552",
+     "allowedCommentersScope": "ALL",
+     "totalSocialActivityCounts": {
+      "socialDetailEntityUrn": "urn:li:fs_socialDetail:urn:li:ugcPost:7539587188552855552",
+      "urn": "urn:li:ugcPost:7539587188552855552",
+      "numComments": 0,
+      "dashEntityUrn": "urn:li:fsd_socialActivityCounts:urn:li:ugcPost:7539587188552855552",
+      "reactionTypeCounts": [
+       {
+        "count": 4,
+        "reactionType": "LIKE"
+       }
+      ],
+      "entityUrn": "urn:li:fs_socialActivityCounts:urn:li:ugcPost:7539587188552855552",
+      "numShares": 0,
+      "numLikes": 4,
+      "liked": false
+     },
+     "entityUrn": "urn:li:fs_socialDetail:urn:li:ugcPost:7539587188552855552",
+     "commentingDisabled": false,
+     "likes": {
+      "paging": {
+       "count": 0,
+       "start": 0,
+       "total": 4,
+       "links": []
+      },
+      "elements": []
+     }
+    }
+   }
+  },
+  "isSponsored": false
+ },
+ {
+  "urn": "urn:li:activity:7539514368112091136",
+  "entityUrn": "urn:li:fs_feedUpdate:(V2&COMPANY_FEED,urn:li:activity:7539514368112091136)",
+  "id": "activity:7539514368112091136",
+  "permalink": "https://www.linkedin.com/feed/update/urn:li:activity:7539514368112091136",
+  "tracking": {
+   "requestId": "1f8f2d23-6de5-4144-993f-6c6147fa8943",
+   "trackingId": "aC6MGkBJC3O7G3mmkYlsPg=="
+  },
+  "value": {
+   "com.linkedin.voyager.feed.render.UpdateV2": {
+    "actor": {
+     "urn": "urn:li:company:2160857",
+     "image": {
+      "attributes": [
+       {
+        "miniCompany": {
+         "objectUrn": "urn:li:company:2160857",
+         "entityUrn": "urn:li:fs_miniCompany:2160857",
+         "name": "Zerodha",
+         "showcase": false,
+         "active": true,
+         "logo": {
+          "com.linkedin.common.VectorImage": {
+           "digitalmediaAsset": "urn:li:digitalmediaAsset:C4E0BAQFSq9MPnZ99Ow",
+           "isStandardDynamicRangeEnforced": true,
+           "artifacts": [
+            {
+             "width": 200,
+             "fileIdentifyingUrlPathSegment": "200_200/company-logo_200_200/0/1631331197142?e=1799280000&v=beta&t=IthaURfIbyLBxd15Uy_iTmu-uw1Sy6iIiBBUzMi5UuQ",
+             "expiresAt": 1799280000000,
+             "height": 200
+            },
+            {
+             "width": 100,
+             "fileIdentifyingUrlPathSegment": "100_100/company-logo_100_100/0/1631331197142?e=1799280000&v=beta&t=NxrC5GvaBKvN5YjZXLPNSTcJ2vWPiizxjjlXk5TiwfA",
+             "expiresAt": 1799280000000,
+             "height": 100
+            },
+            {
+             "width": 400,
+             "fileIdentifyingUrlPathSegment": "400_400/company-logo_400_400/0/1631331197142?e=1799280000&v=beta&t=XlANN7YPdKUU-WnEPJEblOUtYlYKXToMLQKuz67nI-I",
+             "expiresAt": 1799280000000,
+             "height": 400
+            }
+           ],
+           "rootUrl": "https://media.licdn.com/dms/image/v2/C4E0BAQFSq9MPnZ99Ow/company-logo_"
+          }
+         },
+         "universalName": "zerodha",
+         "dashCompanyUrn": "urn:li:fsd_company:2160857",
+         "trackingId": "IFZWpNwKRyaIhlHK1XaAHQ=="
+        },
+        "sourceType": "COMPANY_LOGO"
+       }
+      ],
+      "accessibilityTextAttributes": []
+     },
+     "name": {
+      "textDirection": "FIRST_STRONG",
+      "attributes": [
+       {
+        "miniCompany": {
+         "objectUrn": "urn:li:company:2160857",
+         "entityUrn": "urn:li:fs_miniCompany:2160857",
+         "name": "Zerodha",
+         "showcase": false,
+         "active": true,
+         "logo": {
+          "com.linkedin.common.VectorImage": {
+           "digitalmediaAsset": "urn:li:digitalmediaAsset:C4E0BAQFSq9MPnZ99Ow",
+           "isStandardDynamicRangeEnforced": true,
+           "artifacts": [
+            {
+             "width": 200,
+             "fileIdentifyingUrlPathSegment": "200_200/company-logo_200_200/0/1631331197142?e=1799280000&v=beta&t=IthaURfIbyLBxd15Uy_iTmu-uw1Sy6iIiBBUzMi5UuQ",
+             "expiresAt": 1799280000000,
+             "height": 200
+            },
+            {
+             "width": 100,
+             "fileIdentifyingUrlPathSegment": "100_100/company-logo_100_100/0/1631331197142?e=1799280000&v=beta&t=NxrC5GvaBKvN5YjZXLPNSTcJ2vWPiizxjjlXk5TiwfA",
+             "expiresAt": 1799280000000,
+             "height": 100
+            },
+            {
+             "width": 400,
+             "fileIdentifyingUrlPathSegment": "400_400/company-logo_400_400/0/1631331197142?e=1799280000&v=beta&t=XlANN7YPdKUU-WnEPJEblOUtYlYKXToMLQKuz67nI-I",
+             "expiresAt": 1799280000000,
+             "height": 400
+            }
+           ],
+           "rootUrl": "https://media.licdn.com/dms/image/v2/C4E0BAQFSq9MPnZ99Ow/company-logo_"
+          }
+         },
+         "universalName": "zerodha",
+         "dashCompanyUrn": "urn:li:fsd_company:2160857",
+         "trackingId": "IFZWpNwKRyaIhlHK1XaAHQ=="
+        },
+        "start": 0,
+        "length": 7,
+        "type": "COMPANY_NAME"
+       }
+      ],
+      "text": "Zerodha",
+      "accessibilityText": "Zerodha"
+     },
+     "subDescription": {
+      "textDirection": "USER_LOCALE",
+      "attributes": [
+       {
+        "start": 5,
+        "length": 1,
+        "artDecoIcon": "IC_GLOBE_16DP",
+        "type": "ART_DECO_ICON"
+       }
+      ],
+      "text": "7h \u2022   ",
+      "accessibilityText": "7 hours ago"
+     },
+     "navigationContext": {
+      "actionTarget": "https://www.linkedin.com/company/zerodha/posts",
+      "trackingActionType": "viewAttributedCompany",
+      "accessibilityText": "View company: Zerodha"
+     },
+     "description": {
+      "textDirection": "USER_LOCALE",
+      "text": "626,590 followers",
+      "accessibilityText": "626,590 followers"
+     }
+    },
+    "dashEntityUrn": "urn:li:fsd_update:(urn:li:activity:7539514368112091136,COMPANY_FEED,DEBUG_REASON,DEFAULT,false)",
+    "updateMetadata": {
+     "urn": "urn:li:activity:7539514368112091136",
+     "actionsPosition": "ACTOR_COMPONENT",
+     "updateActions": {
+      "actions": [
+       {
+        "actionType": "SAVE",
+        "saveAction": {
+         "entityUrn": "urn:li:fs_saveAction:(SAVE,urn:li:activity:7539514368112091136)",
+         "saved": false,
+         "dashEntityUrn": "urn:li:fsd_saveState:(SAVE,urn:li:activity:7539514368112091136)"
+        },
+        "icon": {
+         "attributes": [
+          {
+           "sourceType": "SYSTEM_IMAGE",
+           "systemImage": "SYS_ICN_BOOKMARK_OUTLINE_MEDIUM"
+          }
+         ],
+         "accessibilityTextAttributes": []
+        },
+        "text": "Save"
+       },
+       {
+        "actionType": "SHARE_VIA",
+        "icon": {
+         "attributes": [
+          {
+           "sourceType": "SYSTEM_IMAGE",
+           "systemImage": "SYS_ICN_LINK_MEDIUM"
+          }
+         ],
+         "accessibilityTextAttributes": []
+        },
+        "text": "Copy link to post",
+        "url": "https://www.linkedin.com/posts/zerodha_activity-7539514368112091136-farH?utm_source=share&utm_medium=member_desktop&rcm=ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU"
+       },
+       {
+        "actionType": "REPORT",
+        "targetUrn": "urn:li:ugcPost:7539514367483043840",
+        "contentSource": "UGC_POST",
+        "authorUrn": "urn:li:company:2160857",
+        "icon": {
+         "attributes": [
+          {
+           "sourceType": "SYSTEM_IMAGE",
+           "systemImage": "SYS_ICN_REPORT_MEDIUM"
+          }
+         ],
+         "accessibilityTextAttributes": []
+        },
+        "secondaryAction": {
+         "actionType": "HIDE_UPDATE",
+         "targetUrn": "urn:li:activity:7539514368112091136",
+         "icon": {
+          "attributes": [
+           {
+            "sourceType": "SYSTEM_IMAGE",
+            "systemImage": "SYS_ICN_VISIBILITY_OFF_MEDIUM"
+           }
+          ],
+          "accessibilityTextAttributes": []
+         },
+         "text": "Hide this post",
+         "confirmationAction": {
+          "description": {
+           "textDirection": "USER_LOCALE",
+           "text": "You'll no longer see this post in your feed."
+          },
+          "undoable": true,
+          "title": {
+           "textDirection": "USER_LOCALE",
+           "text": "Post removed"
+          }
+         }
+        },
+        "text": "Report post",
+        "confirmationAction": {
+         "description": {
+          "textDirection": "USER_LOCALE",
+          "text": "We appreciate you letting us know"
+         },
+         "undoable": false,
+         "title": {
+          "textDirection": "USER_LOCALE",
+          "text": "Thank you for your report"
+         }
+        }
+       }
+      ],
+      "entityUrn": "urn:li:fs_updateV2Actions:(urn:li:activity:7539514368112091136,COMPANY_FEED,EMPTY,-,-)",
+      "dashEntityUrn": "urn:li:fsd_updateActions:(urn:li:activity:7539514368112091136,COMPANY_FEED,EMPTY,urn:li:reason:-,urn:li:adCreative:-)"
+     },
+     "actionTriggerEnabled": false,
+     "detailPageType": "FEED_DETAIL",
+     "shareAudience": "PUBLIC",
+     "shareUrn": "urn:li:ugcPost:7539514367483043840",
+     "excludedFromSeen": false,
+     "rootShare": true,
+     "trackingData": {
+      "requestId": "1f8f2d23-6de5-4144-993f-6c6147fa8943",
+      "trackingId": "aC6MGkBJC3O7G3mmkYlsPg=="
+     }
+    },
+    "socialContent": {
+     "shareUrl": "https://www.linkedin.com/posts/zerodha_activity-7539514368112091136-farH?utm_source=combined_share_message&utm_medium=member_desktop&rcm=ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU",
+     "updateSaveActionToolTipLegoTrackingToken": "ontEt4ZmgSl9gAdBiCNJsDBIgTdnd6FBjP1Wp4ZPcSdje7EQukpdoQdIrn11mB9Pj6hJsnxekSVVdkdPtCMStkRIgTd6kCRMiSxksQx9jS51r4dMu6MTsB5ajS58oSVLkSNjrDxAdDh6mAdOqkBFt4ZmgSl9gAdBkmN4sA4VrCZFr5dPj6N4sTFIgSlgdkdQgBFIrTFErD5clBdKizlJskJqgD12r3pMsmcPoQQMcSddc3dzjj0PoQRHcShdc7Fzlj1GoRoQrmZkpSRzkCJgrQVLuCheikZxi3wPoR51cSdiikZxi6djsAJEh7dcjAdxtAlTclh2dD14r3pQqmJesTxMrD1SdldLkk9jsAJqr79UgAdOtD1Js49EgS5NhkQOl48Ss4hIdDgTelhOkz54d69zrCZjr5dKu6gSt4pqgT97pTwOemdKs4hirn1bq6VFgjBeck5IgT1Ur3tOkkpVem5Pc7dUt6RMoCNJtmB9u712r3pMtChksDF2rmZ9mA9Lu3BkrA9UdTd2emVNiCN3sB5Ah65Chj0Nk4VjsB4Vjz51r4dMu6MTsB56czpxkmtLjj4TsApArmZhgBdOiQ8Qs6BPtThcgCVLh6N3sQZduz9OrSRMgCxjrB1qkSZ6djpOtzBJrQZqr71lcmVMjQ9JsA9mdDhgemwTkzB4sBtdrn5npSVQiSx3sTwVr71gmCRQjShJs5tDrn13dmRQimx4oS56pPB3r6RMglFisQNArn5UjBdKujl3sTpIdDldr4dPhB9Js4JEl7d8ikZxgmN3s7xIdT9hemwUkzB4sBtdrn5npSVQiSx3sTwVr71gmCRQjShJs5tzrCZjr5dKu6gSt4pqgT8ZrClHrTgCgl94jBlkfmVLqnhxoSBIs711pmdOtmZP"
+    },
+    "entityUrn": "urn:li:fs_updateV2:(urn:li:activity:7539514368112091136,COMPANY_FEED,DEBUG_REASON,DEFAULT,false)",
+    "content": {
+     "com.linkedin.voyager.feed.render.ArticleComponent": {
+      "headlineBackgroundColor": "DEFAULT",
+      "largeImage": {
+       "attributes": [
+        {
+         "sourceType": "VECTOR",
+         "useCropping": false,
+         "vectorImage": {
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:D4D12AQE2gVW7dC1pgQ",
+          "artifacts": [
+           {
+            "width": 320,
+            "fileIdentifyingUrlPathSegment": "180_320/B4DaKG8ToDHkAU-/0/1797560289492?e=1799280000&v=beta&t=SlUnLJbNoF_QIraVeXcaibR3rTIesLas2LBMKYQI994",
+            "expiresAt": 1799280000000,
+            "height": 179
+           },
+           {
+            "width": 1066,
+            "fileIdentifyingUrlPathSegment": "600_2000/B4DaKG8ToDHkAM-/0/1797560289492?e=1799280000&v=beta&t=mh-UYCBSgIOqB-c1JuBerdhGuO2-MYuza3Mod2BwwjE",
+            "expiresAt": 1799280000000,
+            "height": 600
+           },
+           {
+            "width": 1280,
+            "fileIdentifyingUrlPathSegment": "720_1280/B4DaKG8ToDHkAQ-/0/1797560289492?e=1799280000&v=beta&t=wVSnBwX2Af8DYP5UnMNHyl7XQ3bGITeGEomXpL2ERT4",
+            "expiresAt": 1799280000000,
+            "height": 719
+           },
+           {
+            "width": 752,
+            "fileIdentifyingUrlPathSegment": "423_752/B4DaKG8ToDHkAY-/0/1797560289494?e=1799280000&v=beta&t=LX17D1IN-Z4GOu_MjmnKWVARe2mFN8YciruLx_E3NP0",
+            "expiresAt": 1799280000000,
+            "height": 422
+           }
+          ],
+          "rootUrl": "https://media.licdn.com/dms/image/v2/D4D12AQE2gVW7dC1pgQ/article-cover_image-shrink_"
+         }
+        }
+       ],
+       "accessibilityTextAttributes": []
+      },
+      "authorNavigationContext": {
+       "actionTarget": "https://www.linkedin.com/newsletters/the-daily-brief-7185990367530418176",
+       "trackingActionType": "viewSeries",
+       "accessibilityText": "View newsletter: The Daily Brief"
+      },
+      "author": {
+       "textDirection": "FIRST_STRONG",
+       "text": "The Daily Brief"
+      },
+      "description": {
+       "textDirection": "FIRST_STRONG",
+       "text": "Our goal with The Daily Brief is to simplify the biggest stories in the Indian markets and help you understand what they mean. We won\u2019t just tell you "
+      },
+      "type": "FIRST_PARTY",
+      "title": {
+       "textDirection": "FIRST_STRONG",
+       "text": "Why does India\u2019s biggest state discom want to go public?"
+      },
+      "followAction": {
+       "followingInfo": {
+        "entityUrn": "urn:li:fs_followingInfo:urn:li:contentSeries:7185990367530418176",
+        "dashFollowingStateUrn": "urn:li:fsd_followingState:urn:li:contentSeries:7185990367530418176",
+        "following": false,
+        "trackingUrn": "urn:li:contentSeries:7185990367530418176",
+        "followingType": "DEFAULT",
+        "followerCount": 231881
+       },
+       "unfollowTrackingActionType": "unfollowSeries",
+       "followTrackingActionType": "followSeries",
+       "type": "FOLLOW_TOGGLE",
+       "trackingActionType": "followSeries"
+      },
+      "subtitleImage": {
+       "attributes": [
+        {
+         "sourceType": "VECTOR",
+         "vectorImage": {
+          "digitalmediaAsset": "urn:li:digitalmediaAsset:D5612AQGDDKVs0ZNT4Q",
+          "artifacts": [
+           {
+            "width": 100,
+            "fileIdentifyingUrlPathSegment": "100_100/series-logo_image-shrink_100_100/0/1720588918848?e=1799280000&v=beta&t=CBGhu4_kHcdzJXKjiZnrIThFVmpjV4LFkSvcElwbfEQ",
+            "expiresAt": 1799280000000,
+            "height": 100
+           },
+           {
+            "width": 300,
+            "fileIdentifyingUrlPathSegment": "300_300/series-logo_image-shrink_300_300/0/1720588918848?e=1799280000&v=beta&t=u6moOkFWsk0xU6bwcWrePQP7rgu6m8v7EtyHMkrZSWM",
+            "expiresAt": 1799280000000,
+            "height": 300
+           },
+           {
+            "width": 200,
+            "fileIdentifyingUrlPathSegment": "200_200/series-logo_image-shrink_200_200/0/1720588918848?e=1799280000&v=beta&t=TMEhlw0a1xyU3-h0KDLErKU0bj6CNxVVqJqswmS5QE0",
+            "expiresAt": 1799280000000,
+            "height": 200
+           }
+          ],
+          "rootUrl": "https://media.licdn.com/dms/image/v2/D5612AQGDDKVs0ZNT4Q/series-logo_image-shrink_"
+         }
+        }
+       ],
+       "accessibilityTextAttributes": []
+      },
+      "urn": "urn:li:linkedInArticle:7539512117863976960",
+      "swapTitleAndSubtitle": false,
+      "subscribeAction": {
+       "subscribed": false,
+       "dashEntityUrn": "urn:li:fsd_subscribeAction:urn:li:fsd_contentSeries:7185990367530418176",
+       "entityUrn": "urn:li:fs_subscribeAction:urn:li:contentSeries:7185990367530418176",
+       "subscriberCount": 231881
+      },
+      "subtitle": {
+       "textDirection": "USER_LOCALE",
+       "text": "Zerodha"
+      },
+      "navigationContext": {
+       "actionTarget": "https://www.linkedin.com/pulse/why-does-indias-biggest-state-discom-want-go-public-zerodha-oqemf?trackingId=aC6MGkBJC3O7G3mmkYlsPg%3D%3D",
+       "trackingActionType": "viewLink",
+       "accessibilityText": "Open article: Why does India\u2019s biggest state discom want to go public? by Zerodha \u2022 22 min read"
+      },
+      "showSmallTitle": false
+     }
+    },
+    "socialDetail": {
+     "reactionElements": [],
+     "dashEntityUrn": "urn:li:fsd_socialDetail:(urn:li:ugcPost:7539514367483043840,urn:li:ugcPost:7539514367483043840,urn:li:highlightedReply:-)",
+     "comments": {
+      "paging": {
+       "start": 0,
+       "count": 0,
+       "total": 0,
+       "links": []
+      },
+      "elements": []
+     },
+     "socialPermissions": {
+      "dashEntityUrn": "urn:li:fsd_socialPermissions:(urn:li:ugcPost:7539514367483043840,urn:li:fsd_profile:ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU)",
+      "canPostComments": true,
+      "entityUrn": "urn:li:fs_socialPermissions:(urn:li:ugcPost:7539514367483043840,urn:li:fs_profile:(ACoAAHJ6cXYBrirAXiZAiHNZhHno5qC2uMhF3GU,en_US))",
+      "messagePermission": "PUBLIC",
+      "canShare": true,
+      "canReact": true
+     },
+     "showPremiumAnalytics": false,
+     "hideFirstPrompt": true,
+     "liked": false,
+     "showShareButton": true,
+     "totalShares": 0,
+     "urn": "urn:li:ugcPost:7539514367483043840",
+     "threadId": "ugcPost:7539514367483043840",
+     "allowedCommentersScope": "ALL",
+     "totalSocialActivityCounts": {
+      "socialDetailEntityUrn": "urn:li:fs_socialDetail:urn:li:ugcPost:7539514367483043840",
+      "urn": "urn:li:ugcPost:7539514367483043840",
+      "numComments": 0,
+      "dashEntityUrn": "urn:li:fsd_socialActivityCounts:urn:li:ugcPost:7539514367483043840",
+      "reactionTypeCounts": [
+       {
+        "count": 15,
+        "reactionType": "LIKE"
+       }
+      ],
+      "entityUrn": "urn:li:fs_socialActivityCounts:urn:li:ugcPost:7539514367483043840",
+      "numShares": 0,
+      "numLikes": 15,
+      "liked": false
+     },
+     "entityUrn": "urn:li:fs_socialDetail:urn:li:ugcPost:7539514367483043840",
+     "commentingDisabled": false,
+     "likes": {
+      "paging": {
+       "count": 0,
+       "start": 0,
+       "total": 15,
+       "links": []
+      },
+      "elements": []
+     }
+    }
+   }
+  },
+  "isSponsored": false
+ }
+]

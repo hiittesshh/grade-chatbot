@@ -173,3 +173,14 @@ def test_pilot_no_data_and_report():
 def test_read_pilot_csv():
     rows = read_pilot_csv(str(FIX / "pilot_ok.csv"))
     assert rows[0]["platform"] == "instagram" and rows[0]["expected"]["followers"] == 5000
+
+def test_linkedin_company_updates_v2_shape():
+    """Real company-update shape (Dec 2026): post wrapped under value.UpdateV2."""
+    import json
+    from pathlib import Path
+    from hiring.collectors.linkedin import normalise
+    ups = json.loads((Path(__file__).parent / "fixtures/collectors/linkedin_company_updates_v2.json").read_text())
+    _, posts = normalise({"name": "Zerodha"}, {"followersCount": 1}, ups, "zerodha", True)
+    assert [p.likes for p in posts] == [4, 15]
+    assert posts[0].comments == 0 and posts[0].type == "video"
+    assert posts[0].text.startswith("We've made several improvements")

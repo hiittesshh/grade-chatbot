@@ -24,7 +24,7 @@ def do_rescore():
     st.success(f"Rescored {len(res)} candidates using the current rubric. No scraping was done.")
 
 
-page = st.sidebar.radio("Page", ["Ranking", "Candidate", "Upload and run", "Scoring criteria"])
+page = st.sidebar.radio("Page", ["Ranking", "Candidate", "Upload and run", "Scoring criteria", "Settings"])
 st.sidebar.divider()
 if st.sidebar.button("Rescore (apply rubric.toml, no scraping)"):
     do_rescore()
@@ -184,6 +184,32 @@ elif page == "Upload and run":
                 log.code("\n".join(lines[-15:]))
             stats = pipeline.run_candidates(cands, config, load_secrets(), refresh=refresh, use_ai=use_ai, progress=prog)
             st.success(stats.summary())
+
+# ------------------------------------------------------------------ Settings
+elif page == "Settings":
+    from hiring import settings as S
+    st.title("Settings")
+    st.subheader("Data collection")
+    on = S.apify_enabled(config)
+    have_token = bool(S.saved_token())
+    st.markdown(f"**Now using:** {'Apify' if on else 'free scrapers (dummy accounts)'} for LinkedIn, Instagram and X. "
+                "YouTube always uses the free official API.")
+    with st.form("apify_form"):
+        want = st.toggle("Use Apify instead of the free scrapers", value=on)
+        token = st.text_input("Apify API token", type="password",
+                              placeholder="saved (leave blank to keep it)" if have_token else "apify_api_...",
+                              help="apify.com > Settings > API & Integrations > Personal API token. "
+                                   "Stored only in secrets.toml on this computer.")
+        st.caption("Apify needs no dummy accounts and runs much faster, but it uses paid credit "
+                   "(the free plan includes $5 a month).")
+        if st.form_submit_button("Save", type="primary"):
+            try:
+                S.set_apify(want, token or None)
+                st.success("Saved. Apify is ON." if want else "Saved. Using the free scrapers.")
+                st.rerun()
+            except ValueError as e:
+                st.error(str(e))
+    st.caption("Token saved: " + ("yes" if have_token else "no"))
 
 # ------------------------------------------------------------------ Scoring criteria
 else:

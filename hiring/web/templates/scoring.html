@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}How we score{% endblock %}
+{% block main %}
+{% set o = overview %}
+<div class="head">
+  <h1>How we score</h1>
+  <p class="head-meta">Every candidate gets up to {{ o.total|pts }} points from four parts.</p>
+</div>
+
+{% if saved is not none %}<p class="ok-line">Saved. {{ saved }} candidate{{ '' if saved == 1 else 's' }} rescored with the new scoring.</p>{% endif %}
+
+<section class="panel-card how">
+  <div class="stack" role="img" aria-label="Resume {{ o.parts[0].points|pts }}, LinkedIn {{ o.parts[1].points|pts }}, Instagram {{ o.parts[2].points|pts }}, notice period {{ o.parts[3].points|pts }} points">
+    {% for part in o.parts %}<span class="stack-{{ part.key }}" style="flex: {{ part.points }}"><b>{{ part.points|pts }}</b>{% if part.points >= 15 %} {{ part.name }}{% endif %}</span>{% endfor %}
+  </div>
+
+  <dl class="how-parts">
+    {% for part in o.parts %}
+    <div><dt><span class="sw sw-{{ part.key }}"></span>{{ part.name }} <b>{{ part.points|pts }}</b></dt><dd>{{ part.what }}</dd></div>
+    {% endfor %}
+  </dl>
+
+  <div class="how-rules">
+    <div>
+      <h3>Bonus</h3>
+      <p>An active X account adds up to {{ o.bonus_x|pts }} points, YouTube up to {{ o.bonus_yt|pts }}. Not having them costs nothing. The total never goes above {{ o.cap|pts }}.</p>
+    </div>
+    <div>
+      <h3>LinkedIn is required</h3>
+      <p>{% if o.linkedin_required %}Without a personal LinkedIn profile, a candidate is not eligible: their social points count as 0 and they are listed last.{% else %}A missing LinkedIn scores 0 but the candidate stays eligible.{% endif %} A company page does not count.{% if not o.instagram_required %} A missing Instagram scores 0 for that part only.{% endif %}</p>
+    </div>
+    <div>
+      <h3>Notice period</h3>
+      <table class="mini">{% for label, pts in o.notice %}<tr><td>{{ label }}</td><td class="r">{{ pts|pts }}</td></tr>{% endfor %}</table>
+    </div>
+    <div>
+      <h3>Flags</h3>
+      <p>“Lacks finance background” is shown when social is strong (at least {{ o.lacks_finance.share }}% of its points) but the resume shows little finance ({{ o.lacks_finance.finance_max }}/5 or lower), or when Claude rates the posts' finance relevance {{ o.lacks_finance.relevance_max }}/5 or lower. Flags never change the score.</p>
+    </div>
+  </div>
+</section>
+
+<details class="edit" id="edit" {% if error %}open{% endif %}>
+  <summary>Edit scoring</summary>
+  <p class="hint">Changes are saved to rubric.toml and every candidate is rescored straight away. Profiles are not read again.</p>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  {% for w in warnings %}<p class="warn-line">{{ w }}</p>{% endfor %}
+  <form method="post" action="/scoring" class="rubric">
+    {% for sec in form %}
+    <fieldset>
+      <legend>{{ sec.title }}</legend>
+      <div class="fields">
+      {% for f in sec.fields %}
+        {% if f.kind == 'bool' %}
+        <label class="check"><input type="checkbox" name="{{ f.name }}" {% if f.value %}checked{% endif %}> {{ f.label }}</label>
+        {% elif f.kind == 'choice' %}
+        <label class="field"><span>{{ f.label }}</span><select name="{{ f.name }}">{% for v, l in f.choices %}<option value="{{ v }}" {% if v == f.value %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        {% elif f.kind == 'number' %}
+        <label class="field"><span>{{ f.label }}</span><input type="number" step="any" name="{{ f.name }}" value="{{ f.value }}" required></label>
+        {% else %}
+        <label class="field{% if f.kind == 'list' %} field-wide{% endif %}"><span>{{ f.label }}{% if f.kind == 'list' %} <i>comma separated</i>{% endif %}</span><input type="text" name="{{ f.name }}" value="{{ f.value }}" required></label>
+        {% endif %}
+      {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save and rescore</button></div>
+  </form>
+</details>
+{% endblock %}

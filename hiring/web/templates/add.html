@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Add candidates{% endblock %}
+{% block main %}
+<div class="head">
+  <h1>Add candidates</h1>
+  <p class="head-meta">Upload the Stage 1 sheet. People already in the list are updated, never duplicated.</p>
+</div>
+
+<section class="panel-card" data-add>
+  <form class="drop" data-drop>
+    <input type="file" id="sheet" accept=".csv,.xlsx" data-file class="sr">
+    <label for="sheet" class="drop-label">
+      <b>Choose a CSV or Excel file</b>
+      <span>or drop it here</span>
+    </label>
+  </form>
+
+  <div class="preview" data-preview hidden>
+    <div class="preview-head">
+      <p class="preview-count" data-count></p>
+      <button class="link-quiet" type="button" data-reset>Choose another file</button>
+    </div>
+    <p class="warn-line" data-missing hidden></p>
+    <ul class="people" data-people></ul>
+    <div class="options">
+      <label class="check"><input type="checkbox" data-ai checked> Prepare Claude's assessment of resumes and posts</label>
+      <label class="check"><input type="checkbox" data-refresh> Read profiles again, even ones already read</label>
+    </div>
+    <button class="btn btn-primary" type="button" data-run>Run</button>
+  </div>
+
+  <div class="progress" data-progress hidden>
+    <p class="progress-title" data-progress-title>Adding candidates…</p>
+    <div class="track" aria-hidden="true"><i data-progress-bar></i></div>
+    <ul class="log" data-log></ul>
+    <p class="hint">Profiles are read slowly on purpose, so a long sheet can take a while. You can leave this page; the run continues.</p>
+  </div>
+
+  <div class="result" data-result hidden>
+    <p class="result-msg" data-result-msg></p>
+    <div class="result-actions">
+      <a class="btn btn-primary" href="/">See candidates</a>
+      <button class="link-quiet" type="button" data-reset>Add another file</button>
+    </div>
+  </div>
+  <p class="err" data-error hidden></p>
+</section>
+
+{% if ai_mode == 'files' %}
+<section class="aside">
+  <h2>About Claude's assessment</h2>
+  <p>Claude reads each resume and the recent posts and rates them. Until that is done, a candidate's score is shown as “so far”. To do it, open this folder in Claude Code and ask it to assess the waiting candidates; the scores update when it finishes.</p>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>Add.init({{ running|tojson }});</script>{% endblock %}

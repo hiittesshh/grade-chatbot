@@ -1,4 +1,4 @@
-"""CLI: python -m hiring run|pilot|rescore|pending|ingest"""
+"""CLI: python -m hiring run|pilot|rescore|pending|ingest|web"""
 from __future__ import annotations
 
 import argparse
@@ -21,10 +21,20 @@ def main(argv=None) -> int:
     sub.add_parser("rescore", help="re-apply rubric.toml without scraping")
     sub.add_parser("pending", help="list candidates awaiting AI assessment and their task files")
     sub.add_parser("ingest", help="validate and store answers from assess/done, then re-score")
+    w = sub.add_parser("web", help="start the web app (default http://127.0.0.1:8600)")
+    w.add_argument("--host", default="127.0.0.1")
+    w.add_argument("--port", type=int, default=8600)
+    w.add_argument("--db", default=None, help="database file (default: config, or HIRING_DB)")
     for p in (r, sub.choices["rescore"], sub.choices["pending"], sub.choices["ingest"]):
         p.add_argument("--config", default=None)
     args = ap.parse_args(argv)
 
+    if args.cmd == "web":
+        import uvicorn
+        from .web import create_app
+        print(f"Grade Capital hiring: http://{args.host}:{args.port}  (Ctrl+C to stop)")
+        uvicorn.run(create_app(db_path=args.db), host=args.host, port=args.port, log_level="warning")
+        return 0
     config = load_config(getattr(args, "config", None))
     secrets = load_secrets()
     if args.cmd == "pilot":

@@ -290,3 +290,37 @@ small { font-size: .78em; color: var(--ink-3); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ---------------------------------------------------------------- resume status, managed account, shared link */
+.bar-row-na { display: block; }
+.bar-row-na dd { font-size: 13px; color: var(--ink-3); font-style: italic; }
+.managed { margin: 8px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.desc { margin: 0; font-size: 14px; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; max-height: 9.5em; overflow: auto; }
+
+/* ---------------------------------------------------------------- table view */
+.wrap-wide { max-width: none; }
+.grid-wrap { overflow: auto; max-height: calc(100vh - 250px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 13.5px; }
+.grid th, .grid td { padding: 9px 14px; border-bottom: 1px solid #EEF0ED; white-space: nowrap; text-align: left; background: var(--surface); }
+.grid .r { text-align: right; font-variant-numeric: tabular-nums; }
+.grid thead th { position: sticky; top: 0; z-index: 2; background: var(--sunk); border-bottom: 1px solid var(--line-2); padding: 0; }
+.sort { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 5px; width: 100%; padding: 10px 14px; cursor: pointer;
+  font: 600 12.5px/1.2 var(--sans); color: var(--ink-2); }
+.grid th.r .sort { justify-content: flex-end; }
+.sort:hover { color: var(--ink); }
+.sort:focus-visible { outline: 2px solid var(--pine); outline-offset: -2px; }
+.arrow::after { content: "↕"; color: var(--line-2); font-size: 11px; }
+th[aria-sort="ascending"] .arrow::after { content: "↑"; color: var(--pine); }
+th[aria-sort="descending"] .arrow::after { content: "↓"; color: var(--pine); }
+.grid tbody tr:hover td { background: var(--sunk); }
+.grid tr.muted td { color: var(--ink-2); }
+.grid td.na { color: var(--ink-3); }
+.grid .c-rank { position: sticky; left: 0; z-index: 1; min-width: 56px; }
+.grid .c-name { position: sticky; left: 56px; z-index: 1; box-shadow: 1px 0 0 var(--line); font-weight: 500; }
+.grid thead .c-rank, .grid thead .c-name { z-index: 3; }
+.grid .c-total { font-weight: 600; }
+.grid .c-flags { white-space: normal; min-width: 260px; max-width: 360px; color: var(--amber); }
+.grid .c-flags.na { color: var(--ink-3); }
+.grid .c-ig_account { min-width: 170px; }
+.who { color: var(--ink); text-decoration: none; }
+.who:hover { color: var(--pine); text-decoration: underline; }

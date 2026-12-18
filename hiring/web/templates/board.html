@@ -48,6 +48,7 @@
       <h2 class="name">{{ x.name }}</h2>
       <p class="meta">{% if x.location %}{{ x.location }} · {% endif %}{{ x.notice }}{% if not x.eligible %} · <span class="tag">Not eligible</span>{% endif %}</p>
       <p class="verdict">“{{ x.verdict }}”</p>
+      {% for m in x.managed %}<p class="managed">Account they manage: @{{ m.handle }}{% if m.note %}, {{ m.note }}{% endif %}</p>{% endfor %}
       {% if x.warnings %}
       <ul class="warns">{% for w in x.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
       {% endif %}
@@ -60,10 +61,14 @@
       </div>
       <dl class="bars">
         {% for bar in x.bars %}
+        {% if bar.status %}
+        <div class="bar-row bar-row-na"><dt class="sr">{{ bar.label }}</dt><dd>{{ bar.status }}</dd></div>
+        {% else %}
         <div class="bar-row">
           <dt>{{ bar.label }}</dt>
           <dd><span class="meter" aria-hidden="true"><i style="width: {{ bar.pct }}%"></i></span><span class="bar-v">{{ bar.points|pts }}<small>/{{ bar.max|pts }}</small></span></dd>
         </div>
+        {% endif %}
         {% endfor %}
       </dl>
     </div>

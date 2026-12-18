@@ -45,7 +45,7 @@ def test_home_board(files):
     r = client(files).get("/")
     assert r.status_code == 200
     t = r.text
-    assert "Social Presence Officer" in t and "11 applicants" in t and ">2</span> shortlisted" in t
+    assert "Social Presence Officer" in t and "12 applicants" in t and ">2</span> shortlisted" in t
     for tab in ("All", "To review", "Shortlisted", "Maybe", "Rejected"):
         assert f">{tab} <span" in t
     assert t.index("Priya Nair") < t.index("Meera Pillai") < t.index("Dev Kapoor")    # best first, ineligible last
@@ -65,7 +65,7 @@ def test_decision_api_persists_and_counts(files):
     conn = db.connect(files / "s.db")
     assert db.get_decision(conn, "meera.pillai@example.com")["status"] == "shortlisted"
     assert c.post("/api/decision", json={"key": "meera.pillai@example.com", "status": None}).json()["counts"][
-        "review"] == 7
+        "review"] == 8
     assert c.post("/api/decision", json={"key": "nobody", "status": "maybe"}).status_code == 404
     assert c.post("/api/decision", json={"key": "meera.pillai@example.com", "status": "hired"}).status_code == 400
     assert c.post("/api/note", json={"key": "meera.pillai@example.com", "note": "call"}).json()["ok"]
@@ -102,7 +102,7 @@ def test_scoring_page_and_save_rescores(files):
     form["practical.notice_points"] = "10, 7, 5, 2"
     before = db.load_score(db.connect(files / "s.db"), "priya.nair@example.com")["total"]
     r = c.post("/scoring", data=form, follow_redirects=False)
-    assert r.status_code == 303 and "saved=11" in r.headers["location"]
+    assert r.status_code == 303 and "saved=12" in r.headers["location"]
     new = scoring.load_rubric(files / "rubric.toml")
     assert new["practical"]["notice_points"] == [10, 7, 5, 2] and new["flags"]["lacks_finance"]["relevance_alone_triggers"]
     assert db.load_score(db.connect(files / "s.db"), "priya.nair@example.com")["total"] == before - 1
@@ -169,3 +169,102 @@ def test_run_message_is_plain():
     assert run_message(5, 0, 3) == "5 candidates added. 3 are waiting for Claude's assessment."
     assert run_message(1, 2, 1, 1) == ("1 candidate added. 2 candidates were already here and updated. "
                                        "1 is waiting for Claude's assessment. 1 profile could not be read.")
+
+
+# ------------------------------------------------------------------ table view
+def table_headers(html):
+    return [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", html, flags=re.S)]
+
+
+EXPECTED_COLUMNS = ["Rank", "Name", "Decision", "Total", "Resume pts", "LinkedIn pts", "Instagram pts", "Notice pts",
+                    "Bonus pts", "LinkedIn followers", "LinkedIn connections", "LinkedIn posts/week",
+                    "LinkedIn engagement %", "Instagram account", "Instagram followers", "Instagram posts/week",
+                    "Instagram engagement %", "Instagram median reel views", "Location", "Notice", "Setup",
+                    "Current CTC (LPA)", "Expected CTC (LPA)", "Flags"]
+
+
+def row_cells(html, name):
+    row = next(r for r in re.findall(r"<tr data-row.*?</tr>", html, flags=re.S) if name in r)
+    return [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td.*?</td>", row, flags=re.S)]
+
+
+def test_table_page(files):
+    c = client(files)
+    r = c.get("/table")
+    assert r.status_code == 200
+    t = r.text
+    assert table_headers(t) == EXPECTED_COLUMNS
+    assert t.index('href="/table"') < t.index('href="/add"') and t.index('href="/"') < t.index('href="/table"')
+    assert 'aria-current="page"' in t.split('href="/table"')[1][:60]
+    assert len(re.findall(r"<tr data-row", t)) == 12 and 'href="/table.csv"' in t and "Download as CSV" in t
+    assert 'href="/?c=priya.nair%40example.com"' in t and "data-sort-col" in t
+    assert re.search(r"<tr data-row.*?Priya Nair", t, flags=re.S)                      # best first
+    priya = dict(zip(EXPECTED_COLUMNS, row_cells(t, "Priya Nair")))
+    assert priya["Rank"] == "1" and priya["Decision"] == "Shortlisted" and priya["LinkedIn followers"] == "8,400"
+    assert priya["Instagram account"] == "@priya_nair (personal)" and priya["Notice"] == "15 days"
+    assert priya["Setup"] == "Hybrid" and priya["Current CTC (LPA)"] == "11" and priya["Location"] == "Mumbai"
+    meera = dict(zip(EXPECTED_COLUMNS, row_cells(t, "Meera Pillai")))
+    assert meera["Instagram account"] == "@meera_pillai (managed)" and meera["Instagram followers"] == "3,800"
+    # missing values are dashes, never zeros
+    dev = dict(zip(EXPECTED_COLUMNS, row_cells(t, "Dev Kapoor")))              # no LinkedIn, no X/YouTube
+    assert dev["LinkedIn pts"] == "–" and dev["LinkedIn followers"] == "–" and dev["Bonus pts"] == "–"
+    assert dev["LinkedIn engagement %"] == "–" and dev["LinkedIn posts/week"] == "–"
+    karan = dict(zip(EXPECTED_COLUMNS, row_cells(t, "Karan Malhotra")))        # Instagram could not be read
+    assert karan["Instagram pts"] == "–" and karan["Instagram followers"] == "–" and karan["Instagram median reel views"] == "–"
+    nisha = dict(zip(EXPECTED_COLUMNS, row_cells(t, "Nisha Verma")))
+    assert nisha["Resume pts"] == "–" and nisha["Instagram account"] == "–" and "Canva link" in nisha["Flags"]
+    arjun = dict(zip(EXPECTED_COLUMNS, row_cells(t, "Arjun Rao")))
+    assert arjun["Notice"] == "–" and arjun["Notice pts"] == "–"
+    assert not BANNED.search(visible_text(t)), BANNED.search(visible_text(t))
+
+
+def test_table_empty_state(files):
+    t = client(files, "empty.db").get("/table").text
+    assert "No candidates yet" in t and "data-grid" not in t
+
+
+def test_table_csv(files):
+    import csv, io
+    r = client(files).get("/table.csv")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "candidates_table.csv" in r.headers["content-disposition"]
+    rows = list(csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))))
+    assert list(rows[0]) == EXPECTED_COLUMNS and len(rows) == 12
+    assert rows[0]["Name"] == "Priya Nair" and rows[0]["Rank"] == "1" and rows[0]["LinkedIn followers"] == "8400"
+    by = {x["Name"]: x for x in rows}
+    assert by["Dev Kapoor"]["LinkedIn pts"] == "" and by["Dev Kapoor"]["Bonus pts"] == ""     # blank, not 0
+    assert by["Meera Pillai"]["Instagram account"] == "@meera_pillai (managed)"
+    assert by["Nisha Verma"]["Resume pts"] == "" and by["Arjun Rao"]["Notice"] == ""
+    assert by["Rohan Mehta"]["Notice"] == "Immediate"
+
+
+def test_table_sorting_script_and_decision_cell(files):
+    t = client(files).get("/table").text
+    js = client(files).get("/static/app.js").text
+    assert "Grid" in js and "data-sort-col" in js and "aria-sort" in js
+    assert 'data-sort="8400"' in t and 'class="r c-li_followers' in t       # numeric columns are right-aligned
+    assert "<script>Board.init(" in t and "Grid.init()" in t
+
+
+# ------------------------------------------------------------------ cards and panel: managed, description, link, resume
+def test_card_shows_managed_account_and_resume_status(files):
+    t = client(files).get("/").text
+    assert "Account they manage: @meera_pillai, Runs this page for Little Heights Media" in re.sub(r"<[^>]+>", "", t)
+    assert t.count("Account they manage") == 1
+    assert "Resume not shared yet" in visible_text(t) and "Shared a Canva link, not a social profile" in t
+    assert "Resume missing" not in t and "Resume not scored" not in t
+
+
+def test_panel_description_managed_link_and_resume_status(files):
+    c = client(files)
+    meera = c.get("/panel", params={"key": "meera.pillai@example.com"}).text
+    flat = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", meera))
+    assert "I run the Instagram page for Little Heights Media" in meera and "Their description of the profile" in meera
+    assert "Account they manage: @meera_pillai , Runs this page for Little Heights Media" in flat
+    nisha = c.get("/panel", params={"key": "nisha.verma@example.com"}).text
+    assert 'href="https://www.canva.com/design/DAFsample/view"' in nisha and "Open Canva link" in nisha
+    assert "Resume not shared yet" in nisha and "Open resume" not in nisha
+    assert "Resume missing" not in nisha and "not scored" not in visible_text(nisha)
+    assert "Portfolio of my work as a designer" in nisha
+    priya = c.get("/panel", params={"key": "priya.nair@example.com"}).text
+    assert "Account they manage" not in priya and "Resume not shared yet" not in priya

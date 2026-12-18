@@ -21,8 +21,11 @@
     {% for label, value in p.facts %}
     <div><dt>{{ label }}</dt><dd>{% if value %}{% if label == 'Email' %}<a href="mailto:{{ value }}">{{ value }}</a>{% else %}{{ value }}{% endif %}{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
     {% endfor %}
-    <div><dt>Resume</dt><dd>{% if p.has_resume %}<a href="/resume?key={{ p.key|urlq }}" target="_blank" rel="noopener">Open resume</a>{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
+    <div><dt>Resume</dt><dd>{% if p.has_resume %}<a href="/resume?key={{ p.key|urlq }}" target="_blank" rel="noopener">Open resume</a>{% elif not p.resume_shared %}<span class="none">Resume not shared yet</span>{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
     <div class="facts-wide"><dt>Profiles</dt><dd>{% for pr in p.profiles %}<a href="{{ pr.url }}" target="_blank" rel="noopener">{{ pr.name }}</a>{% if not loop.last %}<span class="sep"></span>{% endif %}{% else %}<span class="none">None shared</span>{% endfor %}</dd></div>
+    {% if p.other_link %}<div class="facts-wide"><dt>Shared link instead of a profile</dt><dd><a href="{{ p.other_link.url }}" target="_blank" rel="noopener">Open {{ p.other_link.site }} link</a> <span class="none">(not a social profile)</span></dd></div>{% endif %}
+    {% for m in p.managed %}<div class="facts-wide"><dt>{{ m.name }}</dt><dd>Account they manage: {% if m.url %}<a href="{{ m.url }}" target="_blank" rel="noopener">@{{ m.handle }}</a>{% else %}@{{ m.handle }}{% endif %}{% if m.note %}, {{ m.note }}{% endif %} <span class="none">(counts fully toward the score)</span></dd></div>{% endfor %}
+    {% if p.social_description %}<div class="facts-wide"><dt>Their description of the profile</dt><dd><p class="desc">{{ p.social_description }}</p></dd></div>{% endif %}
   </dl>
 
   <section class="p-sec">
@@ -47,7 +50,11 @@
     <h3>Points</h3>
     <table class="pts">
       {% for row in p.points %}
+      {% if row.label == 'Resume' and not p.resume_shared %}
+      <tr><th scope="row">Resume</th><td class="pts-bar"><span class="pts-note">Resume not shared yet</span></td><td class="pts-v">0<small>/{{ row.max|pts }}</small></td></tr>
+      {% else %}
       <tr><th scope="row">{{ row.label }}</th><td class="pts-bar"><span class="meter" aria-hidden="true"><i style="width: {{ (row.points / row.max * 100) if row.max else 0 }}%"></i></span></td><td class="pts-v">{{ row.points|pts }}<small>/{{ row.max|pts }}</small></td></tr>
+      {% endif %}
       {% endfor %}
       <tr><th scope="row">Bonus</th><td class="pts-bar"><span class="pts-note">X and YouTube, up to {{ p.bonus.max|pts }}</span></td><td class="pts-v">{{ p.bonus.points|pts }}</td></tr>
       <tr class="pts-total"><th scope="row">Total</th><td></td><td class="pts-v">{{ p.total|pts }}<small>/100</small></td></tr>
@@ -70,7 +77,7 @@
       <div class="plat">
         <div class="plat-h"><b>{{ pl.name }}</b>{% if pl.bonus %}<span class="dim"> bonus</span>{% endif %}
           {% if pl.max %}<span class="plat-pts">{{ pl.points|pts }}<small>/{{ pl.max|pts }}</small></span>{% endif %}</div>
-        {% if pl.handle %}<div class="dim">{% if pl.url %}<a href="{{ pl.url }}" target="_blank" rel="noopener">@{{ pl.handle }}</a>{% else %}@{{ pl.handle }}{% endif %}</div>{% endif %}
+        {% if pl.handle %}<div class="dim">{% if pl.url %}<a href="{{ pl.url }}" target="_blank" rel="noopener">@{{ pl.handle }}</a>{% else %}@{{ pl.handle }}{% endif %}{% if pl.account %} · {{ 'Account they manage' if pl.account.kind == 'managed' else 'Their own account' }}{% if pl.account.note and pl.account.kind == 'managed' %}: {{ pl.account.note }}{% endif %}{% endif %}</div>{% endif %}
         {% if pl.numbers %}
         <dl class="nums">{% for k, v in pl.numbers.items() %}<div><dt>{{ k }}</dt><dd>{{ v if v is not none else '–' }}</dd></div>{% endfor %}</dl>
         {% else %}
@@ -90,6 +97,7 @@
       {% for r in p.resume_rows %}
       <blockquote class="q"><p>{{ r.reason }}</p><footer>{{ r.name }}, {{ r.score }}/5{% if not r.quote_found %} · quote not found word for word in the resume, please check{% endif %}</footer></blockquote>
       {% endfor %}
+    {% elif not p.resume_shared %}<p class="dim">Resume not shared yet. It will be scored once it is added.</p>
     {% elif p.resume_pending %}<p class="dim">Awaiting Claude's assessment.</p>
     {% else %}<p class="dim">Not assessed{% if p.resume_problem %}: {{ p.resume_problem }}{% endif %}.</p>{% endif %}
 

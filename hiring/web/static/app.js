@@ -124,6 +124,8 @@
         Object.entries(counts).forEach(([k, v]) => { const el = $(`[data-count="${k}"]`); if (el) el.textContent = v; });
         const h = $("[data-count-header]"); if (h) h.textContent = counts.shortlisted;
       }
+      const names = { shortlisted: "Shortlisted", maybe: "Maybe", rejected: "Rejected" };
+      $$("tr[data-row]").filter(r => r.dataset.key === key).forEach(r => { $("[data-decision]", r).textContent = names[status] || "To review"; });
       const card = $$(".card").find(c => c.dataset.key === key);
       if (card && !this.matches(card)) {
         card.classList.add("leaving");
@@ -164,6 +166,50 @@
       };
       ta.addEventListener("input", () => { state.textContent = "Saving…"; clearTimeout(timer); timer = setTimeout(save, 700); });
       ta.addEventListener("blur", save);
+    },
+  };
+
+  /* ------------------------------------------------------------------ table view: sort by header, search, open panel */
+  const Grid = {
+    sorted: { col: null, dir: 1 },
+    init() {
+      const table = $("[data-grid]");
+      if (!table) return;
+      this.table = table;
+      $$("[data-sort-col]", table).forEach(b => b.addEventListener("click", () => this.sort(+b.dataset.sortCol)));
+      table.tBodies[0].addEventListener("click", e => {
+        const a = e.target.closest("[data-open]");
+        if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        window.Board.open(a.closest("tr").dataset.key);
+      });
+      const q = $("[data-table-search]");
+      if (q) q.addEventListener("input", () => {
+        const s = q.value.trim().toLowerCase();
+        let shown = 0;
+        $$("tr[data-row]", table).forEach(r => { const m = !s || r.dataset.search.includes(s); r.hidden = !m; if (m) shown++; });
+        $("[data-empty-table]").hidden = shown > 0;
+      });
+    },
+    sort(col) {
+      const th = $$("thead th", this.table)[col];
+      const numeric = th.dataset.kind === "num";
+      this.sorted = { col, dir: this.sorted.col === col ? -this.sorted.dir : 1 };
+      const dir = this.sorted.dir;
+      const body = this.table.tBodies[0];
+      const rows = $$("tr[data-row]", body);
+      const val = r => r.cells[col].dataset.sort;
+      rows.sort((a, b) => {
+        const x = val(a), y = val(b);
+        if (x === "" && y === "") return 0;
+        if (x === "") return 1;                    // missing values always last
+        if (y === "") return -1;
+        const c = numeric ? parseFloat(x) - parseFloat(y) : x.localeCompare(y, undefined, { sensitivity: "base" });
+        return c * dir;
+      });
+      rows.forEach(r => body.appendChild(r));
+      $$("thead th", this.table).forEach(h => h.setAttribute("aria-sort", "none"));
+      th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
     },
   };
 
@@ -257,5 +303,6 @@
   });
 
   window.Board = Board;
+  window.Grid = Grid;
   window.Add = Add;
 })();

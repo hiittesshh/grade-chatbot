@@ -121,6 +121,17 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         return Response(data, media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
+    @app.get("/table", response_class=HTMLResponse)
+    def table(request: Request):
+        rows = board.table_rows(conn(), cfg())
+        return page(request, "table.html", "table", rows=rows, cols=board.TABLE_COLUMNS,
+                    shortlisted=sum(1 for r in rows if r["decision"]["raw"] == "Shortlisted"))
+
+    @app.get("/table.csv")
+    def table_csv():
+        return Response(board.table_csv(conn(), cfg()), media_type="text/csv",
+                        headers={"Content-Disposition": 'attachment; filename="candidates_table.csv"'})
+
     @app.get("/resume")
     def resume(key: str):
         c = db.candidate_row(conn(), key)
@@ -157,8 +168,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         except Exception as e:  # noqa: BLE001
             return JSONResponse({"ok": False, "error": f"This file could not be read: {e}"}, 400)
         known = set(db.all_candidate_keys(conn()))
-        missing = [{"email": "email", "name": "name", "linkedin": "LinkedIn link", "resume": "resume",
-                    "notice": "notice period"}[k] for k in ("email", "name", "linkedin", "resume", "notice")
+        missing = [{"email": "email", "name": "name", "linkedin": "LinkedIn link",
+                    "notice": "notice period"}[k] for k in ("email", "name", "linkedin", "notice")
                    if k not in cm["fields"]]
         return {"ok": True, "file": name, "count": len(cands),
                 "new": sum(1 for x in cands if x.key not in known),

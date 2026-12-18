@@ -73,6 +73,22 @@ def main(out: Path) -> None:
             pg.locator(".drawer").evaluate("el => el.scrollTo(0, el.scrollHeight * 0.45)")
             pg.screenshot(path=str(out / "web-panel-details.png"))
 
+            pg.goto(base + "/")
+            pg.locator('.card[data-key="meera.pillai@example.com"]').click()
+            pg.wait_for_selector(".drawer.open [data-panel]")
+            pg.wait_for_timeout(400)
+            pg.screenshot(path=str(out / "web-panel-managed.png"))
+
+            tp = b.new_page(viewport={"width": 1900, "height": 760}, device_scale_factor=1)
+            tp.goto(base + "/table")
+            tp.wait_for_load_state("networkidle")
+            tp.locator('[data-sort-col="3"]').click()           # sort by Total, check the click sorts
+            first = tp.locator("tr[data-row]").first.get_attribute("data-key")
+            tp.locator('[data-sort-col="3"]').click()
+            assert tp.locator("tr[data-row]").first.get_attribute("data-key") != first
+            tp.locator('[data-sort-col="0"]').click()           # back to rank order
+            tp.screenshot(path=str(out / "web-table.png"))
+
             pg.goto(base + "/add")
             pg.wait_for_load_state("networkidle")
             pg.set_input_files("[data-file]", str(ROOT / "tests" / "fixtures" / "stage1_sheet.csv"))

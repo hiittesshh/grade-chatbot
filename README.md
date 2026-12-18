@@ -50,6 +50,11 @@ static), view models in `hiring/board.py`, verdicts in `hiring/verdict.py`.
   Not-eligible candidates are greyed at the bottom. Clicking a card opens a side panel: key facts, "Why this score"
   (verdict, strengths, concerns), the points breakdown, a note field, and a collapsed **Details** section with the
   profile numbers, Claude's resume reasons with quotes and every scoring criterion.
+- **Table** (between Candidates and Add candidates): one row per candidate with every score and number side by
+  side (rank, decision, total, points per part, LinkedIn and Instagram followers, posts a week, engagement,
+  Instagram account and median reel views, location, notice, setup, CTC, short flags). Click a column header to
+  sort (again to reverse; blanks always last), click a name to open the same side panel as the board, and use
+  **Download as CSV** (`/table.csv`) for the same columns. A dash means "not available", never zero.
 - **Export shortlist** (top right of the board) downloads `shortlisted.csv` with decisions, notes and verdicts: the
   input to Stage 3. `/export.csv?status=all` exports everyone; `?status=shortlisted,maybe` combines tabs.
 - **Add candidates**: upload the CSV/XLSX, check the names, press Run. The run happens in the background with
@@ -104,6 +109,30 @@ python -m hiring rescore                    # re-apply rubric.toml, no scraping,
 python -m hiring web                        # the web app, http://127.0.0.1:8600
 python -m hiring.demo                       # fake-data demo DB (data/demo.db); then: python -m hiring web --db data/demo.db
 ```
+
+**Resumes** are not in the Stage 1 sheet yet. A candidate with no resume shows the plain status "Resume not
+shared yet" (cards, panel, table); no resume task is created, resume points stay 0, and the verdict says the
+resume is still to come instead of calling the candidate weak. To add resumes later, either way, then run
+`python -m hiring run <sheet>` again (or use Add candidates):
+- put a path or URL in a sheet column called Resume (or CV), or
+- drop files named by the candidate's email into the `resumes/` folder (`resumes/asha@example.com.pdf` or `.docx`,
+  any letter case). At run time a candidate with no resume in the sheet is matched to that file automatically.
+  The folder can be changed with `resumes_dir` under `[general]` in `config.toml`.
+
+**Profile description and managed accounts.** The "Add Description of your social profile" column (also matched as
+"profile description" or "description") is stored as the candidate's `social_description` and shown on the panel.
+The single social link is often an account the candidate runs for someone else (a brand, client or creator).
+Claude decides, in the content assessment task and from the description, bio and captions, whether each
+Instagram/LinkedIn account is `personal` or `managed` (with a short `account_note`). Managed accounts count
+fully toward the social score, exactly like personal ones; the card and panel show "Account they manage: ...".
+Answers without `account` are rejected at ingest; older stored judgements without it still load.
+
+**Links that are not a social profile.** If the social link column holds a URL that is not LinkedIn, Instagram, X
+or YouTube (Canva, Google Drive, a website), it is stored as `other_link`, shown in the panel so HR can open it,
+and flagged "Shared a Canva / Google Drive / website link, not a social profile". Instagram still scores 0.
+
+Databases made before these fields were added are upgraded automatically (`social_description` and `other_link`
+columns). Re-run the sheet once so descriptions are imported and the content tasks are rewritten with them.
 
 Re-running is safe: candidates are upserted by email (fallback phone). A profile that was already fetched
 successfully is not scraped again unless `--refresh`; failed fetches are retried. Resume and content AI calls are

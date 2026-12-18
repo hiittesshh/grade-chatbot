@@ -68,13 +68,16 @@ class InstagramCollector(Collector):
                  "is_business_account": prof.is_business_account}
         cutoff = utcnow() - timedelta(days=self.window_days)
         posts = []
+        old_seen = 0
         for i, p in enumerate(prof.get_posts()):
             # Instagram returns posts 12 per request: pause per page, not per post.
             if i and i % 12 == 0:
                 self.pacer.wait()
             if p.date_utc.replace(tzinfo=cutoff.tzinfo) < cutoff:
-                # pinned posts can be out of order; stop after first old unpinned post
-                if not getattr(p, "is_pinned", False):
+                # Up to 3 pinned posts come first whatever their date, and Instaloader does not always
+                # mark them as pinned. Only stop after more old posts than a profile can pin.
+                old_seen += 1
+                if old_seen > 3:
                     break
                 continue
             posts.append(post_to_dict(p))

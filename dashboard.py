@@ -1,4 +1,4 @@
-"""Streamlit dashboard:  streamlit run dashboard.py   (HIRING_DB=path to point at another database).
+"""DEPRECATED Streamlit dashboard (use the web app: python -m hiring web). Kept working: streamlit run dashboard.py
 Look and feel: .streamlit/config.toml (theme) and hiring/ui.py (CSS + small components)."""
 from __future__ import annotations
 

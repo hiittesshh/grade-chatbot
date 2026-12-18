@@ -1,7 +1,7 @@
 # Social Presence Officer: Stage 2 candidate scoring
 
 Scores candidates from a Stage 1 sheet: AI resume scoring + LinkedIn / Instagram metrics (X and YouTube as bonus
-add-ons) + notice period, ranked on a Streamlit dashboard. Standalone project; plan:
+add-ons) + notice period, ranked on a web app where HR and seniors shortlist candidates. Standalone project; plan:
 `d:\grade-screening\docs\plans\stage2-social-presence-scoring.md`.
 
 ## Setup
@@ -32,6 +32,52 @@ copy secrets.example.toml secrets.toml     # then fill it in (see below); no Ant
 
 Use dummy accounts only. `secrets.toml`, `sessions/`, `data/`, `resumes/` and `*.db` are git-ignored.
 
+## The web app
+
+```
+.venv\Scripts\python -m hiring web                      # http://127.0.0.1:8600
+.venv\Scripts\python -m hiring web --port 8601 --db data/demo.db
+set HIRING_DB=data/demo.db && .venv\Scripts\python -m hiring web     # same, via the environment
+.venv\Scripts\uvicorn "hiring.web:create_app" --factory --port 8600   # or run uvicorn directly
+```
+
+FastAPI + Jinja2 pages with a little vanilla JavaScript; no Node build step. Code: `hiring/web/` (app, templates,
+static), view models in `hiring/board.py`, verdicts in `hiring/verdict.py`.
+
+- **Candidates** (home): one card per candidate, best score first, with a one-line verdict, Resume / LinkedIn /
+  Instagram bars and at most two plain-English warnings. Tabs: All / To review / Shortlisted / Maybe / Rejected.
+  Shortlist, Maybe and Reject save instantly (press the active one again to undo, or use Undo in the message).
+  Not-eligible candidates are greyed at the bottom. Clicking a card opens a side panel: key facts, "Why this score"
+  (verdict, strengths, concerns), the points breakdown, a note field, and a collapsed **Details** section with the
+  profile numbers, Claude's resume reasons with quotes and every scoring criterion.
+- **Export shortlist** (top right of the board) downloads `shortlisted.csv` with decisions, notes and verdicts: the
+  input to Stage 3. `/export.csv?status=all` exports everyone; `?status=shortlisted,maybe` combines tabs.
+- **Add candidates**: upload the CSV/XLSX, check the names, press Run. The run happens in the background with
+  progress; at the end you get e.g. "5 candidates added. 3 are waiting for Claude's assessment."
+- **How we score**: the rubric in one card, with **Edit scoring** below it (saves `rubric.toml`, then rescores).
+- **Settings**: per platform, read LinkedIn, Instagram and X with the free reader or with Apify; YouTube always
+  uses the official API. The Apify token is stored in `secrets.toml`.
+
+Decisions live in the `decisions` table (`candidate_key`, `status` = shortlisted / maybe / rejected or empty for
+"to review", `note`, `decided_at`). Candidates are never deleted by the app.
+
+**Verdicts.** Every candidate has a verdict, strengths and concerns generated from the scores (`hiring/verdict.py`:
+strengths are parts at 75% or more of their points, concerns are flags and parts under 40%). In files mode, once a
+candidate's resume and content tasks are answered, their pending file gets a `verdict` task for Claude; `ingest`
+validates it and the app shows Claude's version instead ("Written by Claude from the scores"). A Claude verdict is
+tied to the score summary it was written from: if the score changes (new rubric, new data) the generated one is shown
+again and a fresh verdict task is written on the next `run` or `ingest`.
+
+Screenshots (fake data): `docs/screenshots/web-*.png`. Regenerate them with
+`.venv\Scripts\python scripts\web_screenshots.py` (builds a throwaway sample database, never touches
+`data/hiring.db`). A realistic sample database for trying the app: `.venv\Scripts\python -m tests.sample_data
+data/sample.db`, then `python -m hiring web --db data/sample.db`.
+
+### Old Streamlit dashboard (deprecated)
+
+`streamlit run dashboard.py` still works but is deprecated and will not get new features (no decisions, no
+verdicts). Use the web app.
+
 ## Run the scraper pilot (Task 3 gate)
 
 1. Fill `secrets.toml`.
@@ -55,8 +101,8 @@ python -m hiring run stage1.csv --no-ai     # skip all AI work (no task files, n
 python -m hiring pending                    # who is awaiting AI assessment, and the task file paths
 python -m hiring ingest                     # validate + store answers from assess/done, then re-score
 python -m hiring rescore                    # re-apply rubric.toml, no scraping, no AI
-streamlit run dashboard.py
-python -m hiring.demo                       # fake-data demo DB (data/demo.db); set HIRING_DB=data/demo.db to view it
+python -m hiring web                        # the web app, http://127.0.0.1:8600
+python -m hiring.demo                       # fake-data demo DB (data/demo.db); then: python -m hiring web --db data/demo.db
 ```
 
 Re-running is safe: candidates are upserted by email (fallback phone). A profile that was already fetched
@@ -77,6 +123,8 @@ reading files, so no Anthropic key is needed.
    numbered captions), the `answer_schema` and an `input_hash`. A file whose inputs did not change is not rewritten.
    Until answered, those scores show **awaiting AI assessment** (a distinct flag: not zero, not "failed"; the total is
    provisional) and the dashboard shows a banner with the count.
+   Once a candidate's resume and content tasks are answered, `ingest` writes one more task, `verdict`: a one-line
+   verdict with up to 3 strengths and 3 concerns, written from the candidate's score summary.
 2. `python -m hiring pending` lists them. In Claude Code, open this folder and ask it to do the assessment (it follows
    `CLAUDE.md`). It writes `assess/done/<candidate>.json` as `{"tasks":[{"task","input_hash","answer"}]}`.
 3. `python -m hiring ingest` validates each answer with the same checks as API replies (scores 1-5, reasons, label
@@ -89,10 +137,9 @@ directly as before. `assess/` is git-ignored (candidate data).
 
 ## Rubric
 
-All weights, bands, bonus rules, required-platform rules and flag rules are in `rubric.toml`. The dashboard's
-**Scoring criteria** page explains them in plain English and lets you edit them (saves to `rubric.toml`; then press
-Rescore). Notes: bands/thresholds for views, X and YouTube, and the reach-via-views rule are my DRAFT numbers, not
-decided ones. Comments in `rubric.toml` are lost when the dashboard saves it.
+All weights, bands, bonus rules, required-platform rules and flag rules are in `rubric.toml`. The web app's
+**How we score** page explains them in plain English and lets you edit them (saves to `rubric.toml` and rescores). Notes: bands/thresholds for views, X and YouTube, and the reach-via-views rule are my DRAFT numbers, not
+decided ones. Comments in `rubric.toml` are lost when the app saves it.
 
 Interpretation choices to confirm:
 - "Strong social skills, lacks finance" is raised if (social >= 70% AND resume finance <= 2) **OR** AI finance
@@ -118,6 +165,7 @@ Interpretation choices to confirm:
 - **Anthropic calls** (mode `api` only) use model id `claude-sonnet-5-5`; only mocked in tests. The files workflow is tested
   end to end with hand-written answers, not with a live Claude Code session.
 - Resume URLs: only direct PDF/DOCX links download. Google Drive "view" links need a local file.
-- Dashboard screenshots of every page (demo data, awaiting-AI and empty states) are in `docs/screenshots/`.
-  Theme: `.streamlit/config.toml`; components and CSS: `hiring/ui.py`.
+- Screenshots: web app `docs/screenshots/web-*.png`; the older Streamlit pages are the other files there.
+  Web look and feel: `hiring/web/static/app.css`. Fonts (Instrument Sans, Newsreader) load from Google Fonts;
+  offline the app falls back to system fonts.
 - DPDP consent for real candidates must be handled in the Stage 1 form before any real run (plan Risks).

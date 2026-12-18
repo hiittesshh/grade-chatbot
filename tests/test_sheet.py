@@ -73,3 +73,18 @@ def test_xlsx_roundtrip(tmp_path):
     S.read_table(FIX).to_excel(p, index=False)
     cands, _ = S.import_sheet(p)
     assert len(cands) == 3
+
+def test_easy_apply_export_names_and_setup_column():
+    import pandas as pd
+    from hiring.sheet import parse_dataframe, tidy_name
+    assert tidy_name("Ansh, Agarwal") == "Ansh Agarwal" and tidy_name("hitesh, mehta") == "Hitesh Mehta"
+    assert tidy_name("Asha Rao") == "Asha Rao"
+    df = pd.DataFrame([{"Name": "Ansh, Agarwal", "Email": "a@x.com", "Which setup works for you?": "Remote, Hybrid",
+                        "LinkedIn profile link": "http://www.linkedin.com/in/anshagarwal99",
+                        "Social profile link (personal account or one you manage professionally)":
+                            "https://www.instagram.com/ansh7996?hvrq=MTIy%3D%3D&utm_source=qr"}])
+    cands, _ = parse_dataframe(df)
+    c = cands[0]
+    assert c.name == "Ansh Agarwal" and c.work_mode == "Remote, Hybrid"
+    assert c.profiles["instagram"]["handle"] == "ansh7996"
+    assert c.profiles["linkedin"]["handle"] == "anshagarwal99"

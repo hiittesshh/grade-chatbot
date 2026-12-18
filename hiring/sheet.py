@@ -16,7 +16,8 @@ DEFAULT_COLUMNS: dict[str, list[str]] = {
     "phone": ["phone", "mobile", "contact number", "contact no", "whatsapp"],
     "location": ["current location", "location", "city", "based in"],
     "notice": ["how soon", "notice period", "notice", "join", "availability"],
-    "work_mode": ["remote or in office", "remote", "work mode", "work from", "in office", "onsite"],
+    "work_mode": ["remote or in office", "which setup", "setup works", "remote", "work mode", "work from", "in office",
+                  "onsite"],
     "current_ctc": ["current ctc", "current salary", "current compensation", "present ctc"],
     "expected_ctc": ["expected ctc", "expected salary", "expected compensation", "ectc"],
     "resume": ["resume", "cv", "curriculum"],
@@ -225,13 +226,20 @@ def read_table(path: str | Path) -> pd.DataFrame:
     return df
 
 
+def tidy_name(v: str) -> str:
+    """LinkedIn Easy Apply exports names as "First, Last" (sometimes lower case): make it "First Last"."""
+    parts = [p.strip() for p in v.split(",")]
+    name = " ".join(p for p in parts if p) if len(parts) == 2 else v.strip()
+    return name.title() if name.islower() else name
+
+
 def parse_dataframe(df: pd.DataFrame, overrides: Optional[dict] = None) -> tuple[list[Candidate], dict]:
     cm = map_columns(list(df.columns), overrides)
     f, comp = cm["fields"], cm["company"]
     cands: dict[str, Candidate] = {}
     for _, row in df.iterrows():
         g = lambda k: clean(row[f[k]]) if k in f else ""  # noqa: E731
-        c = Candidate(name=g("name"), email=norm_email(g("email")), phone=norm_phone(g("phone")),
+        c = Candidate(name=tidy_name(g("name")), email=norm_email(g("email")), phone=norm_phone(g("phone")),
                       location=g("location"), notice_raw=g("notice"), notice_days=parse_notice_days(g("notice")),
                       work_mode=g("work_mode"), current_ctc=parse_ctc_lpa(g("current_ctc")),
                       expected_ctc=parse_ctc_lpa(g("expected_ctc")), resume=g("resume"))

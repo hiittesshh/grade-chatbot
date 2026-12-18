@@ -1,0 +1,33 @@
+# Streamlit look and behaviour for dashboard.py (app settings live in ../config.toml).
+[client]
+toolbarMode = "minimal"          # no hamburger menu or Deploy button
+showSidebarNavigation = false
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#0F5C4C"         # the single accent: deep pine
+backgroundColor = "#F3F5F7"      # neutral canvas
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#15202B"
+linkColor = "#0F5C4C"
+borderColor = "#E1E5EA"
+dataframeBorderColor = "#E1E5EA"
+dataframeHeaderBackgroundColor = "#F7F8FA"
+showWidgetBorder = true
+baseRadius = "8px"
+buttonRadius = "7px"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap, sans-serif"
+headingFont = "IBM Plex Sans, sans-serif"
+headingFontWeights = 600
+baseFontSize = 15
+greenColor = "#0F5C4C"
+orangeColor = "#A15C07"
+redColor = "#B42318"
+chartCategoricalColors = ["#0F5C4C", "#3F8F7B", "#9CCBBE", "#8A96A3", "#D68A1C"]
+
+[theme.sidebar]
+backgroundColor = "#F8F9FA"
+secondaryBackgroundColor = "#FFFFFF"

@@ -61,6 +61,20 @@ def ranking_frame(conn) -> pd.DataFrame:
     return df.sort_values("rank").reset_index(drop=True) if len(df) else df
 
 
+def pipeline_summary(conn, df: Optional[pd.DataFrame] = None) -> dict:
+    """Counts for the dashboard header and funnel. 'scored' = scored with no AI part still awaiting assessment;
+    'flagged' = any warning or blocking flag, including a failed scrape."""
+    df = ranking_frame(conn) if df is None else df
+    applied = len(db.all_candidate_keys(conn))
+    scraped = conn.execute("SELECT COUNT(DISTINCT candidate_key) FROM fetches WHERE ok=1").fetchone()[0]
+    awaiting = int((df["status"] == AWAITING_AI).sum()) if len(df) else 0
+    return {"applied": applied, "scraped": int(scraped), "with_score": len(df),
+            "scored": len(df) - awaiting, "awaiting": awaiting,
+            "flagged": int((df["flags"].fillna("") != "").sum()) if len(df) else 0,
+            "ineligible": int((~df["eligible"].astype(bool)).sum()) if len(df) else 0,
+            "top": float(df["total"].max()) if len(df) else None}
+
+
 def filter_frame(df: pd.DataFrame, min_score: float = 0, max_score: float = 100, location: str = "",
                  max_notice_days: Optional[int] = None, max_expected_ctc: Optional[float] = None,
                  hide_ineligible: bool = False) -> pd.DataFrame:

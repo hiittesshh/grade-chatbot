@@ -118,5 +118,6 @@ Interpretation choices to confirm:
 - **Anthropic calls** (mode `api` only) use model id `claude-sonnet-5-5`; only mocked in tests. The files workflow is tested
   end to end with hand-written answers, not with a live Claude Code session.
 - Resume URLs: only direct PDF/DOCX links download. Google Drive "view" links need a local file.
-- Dashboard screenshots (plan Task 9) were not taken. Headless `AppTest` and a live server start were used instead.
+- Dashboard screenshots of every page (demo data, awaiting-AI and empty states) are in `docs/screenshots/`.
+  Theme: `.streamlit/config.toml`; components and CSS: `hiring/ui.py`.
 - DPDP consent for real candidates must be handled in the Stage 1 form before any real run (plan Risks).

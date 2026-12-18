@@ -1,0 +1,8 @@
+{"user": {"username": "fin_tweets", "followersCount": 2000, "rawDescription": "markets"},
+ "tweets": [
+  {"id": 11, "date": "2026-12-14T09:00:00+00:00", "rawContent": "Rates thread", "likeCount": 50, "replyCount": 5,
+   "retweetCount": 8, "quoteCount": 2, "viewCount": 4000, "media": null, "retweetedTweet": null},
+  {"id": 12, "date": "2026-12-02T09:00:00+00:00", "rawContent": "Chart", "likeCount": 30, "replyCount": 1,
+   "retweetCount": 0, "quoteCount": 0, "viewCount": null, "media": {"photos": [{}]}, "retweetedTweet": null},
+  {"id": 13, "date": "2026-12-03T09:00:00+00:00", "rawContent": "shared", "likeCount": 0, "replyCount": 0,
+   "retweetCount": 1, "quoteCount": 0, "viewCount": null, "media": null, "retweetedTweet": {"id": 99}}]}

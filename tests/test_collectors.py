@@ -1,0 +1,175 @@
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from hiring.collectors import Pacer, get_collector
+from hiring.collectors import apify, instagram, linkedin, x, youtube
+from hiring.collectors.base import Collector, handle_from_url
+from hiring.config import load_config
+from hiring.models import FetchResult, Profile, within_window
+from hiring.pilot import compare, format_report, pct_diff, read_pilot_csv, scraped_metrics
+
+FIX = Path(__file__).parent / "fixtures" / "collectors"
+NOW = datetime(2026, 12, 18, tzinfo=timezone.utc)
+
+
+def load(name):
+    return json.loads((FIX / name).read_text())
+
+
+def test_youtube_normalise():
+    d = load("youtube_channel.json")
+    prof, posts = youtube.normalise(d["channel"], d["videos"])
+    assert prof.subscribers == 12500 and prof.followers == 12500 and prof.handle == "finwise"
+    types = {p.id: p.type for p in posts}
+    assert types == {"v1": "video", "v2": "short", "v3": "video"}
+    recent = within_window(posts, 90, NOW)
+    assert [p.id for p in recent] == ["v1", "v2"]
+    v1 = posts[0]
+    assert (v1.views, v1.likes, v1.comments, v1.shares) == (1000, 100, 10, None)
+    assert posts[2].comments is None  # missing stays None, not 0
+
+
+def test_youtube_hidden_subscribers():
+    prof, _ = youtube.normalise({"id": "x", "snippet": {}, "statistics": {"hiddenSubscriberCount": True,
+                                                                        "subscriberCount": "5"}}, [])
+    assert prof.subscribers is None
+
+
+def test_duration():
+    assert youtube.parse_duration("PT1H2M3S") == 3723
+    assert youtube.parse_duration("PT45S") == 45
+
+
+def test_instagram_normalise():
+    d = load("instagram_profile.json")
+    prof, posts = instagram.normalise(d["profile"], d["posts"])
+    assert prof.followers == 5000 and prof.handle == "fin.creator"
+    assert [p.type for p in posts] == ["reel", "image", "image"]
+    assert posts[0].views == 9000 and posts[1].views is None
+
+
+def test_x_normalise():
+    d = load("x_user.json")
+    prof, posts = x.normalise(d["user"], d["tweets"])
+    assert prof.followers == 2000
+    assert posts[0].shares == 10 and posts[0].views == 4000
+    assert posts[1].type == "image" and posts[1].views is None
+    assert posts[2].text.startswith("RT:")
+
+
+def test_linkedin_normalise_and_urn_date():
+    d = load("linkedin_profile.json")
+    prof, posts = linkedin.normalise(d["profile"], d["network"], d["posts"], "asha-rao")
+    assert prof.followers == 3200 and prof.connections == 500 and not prof.is_company_account
+    assert posts[0].likes == 120 and posts[0].comments == 12 and posts[0].shares == 4
+    assert posts[1].likes == 3
+    dt = linkedin.urn_to_datetime("urn:li:activity:7270000000000000000")
+    assert dt is not None and dt.year >= 2024
+
+
+def test_linkedin_company_flag():
+    prof, _ = linkedin.normalise({"name": "Acme"}, {}, [], "acme", is_company=True)
+    assert prof.is_company_account and "/company/" in prof.url
+
+
+def test_apify_normalise():
+    d = load("apify_instagram.json")
+    prof, posts = apify.normalise("instagram", d, "fin.creator")
+    assert prof.followers == 5000
+    assert [p.type for p in posts] == ["reel", "image"]
+    assert posts[0].views == 9000 and posts[0].likes == 400
+
+
+def test_apify_missing_token_is_failure_not_crash():
+    c = get_collector("instagram", {**load_config(), "collectors": {"instagram": "apify"}}, {})
+    res = c.collect("x")
+    assert not res.ok and "token" in res.error
+
+
+def test_collect_wraps_exceptions():
+    class Boom(Collector):
+        platform, name = "x", "boom"
+
+        def _fetch(self, handle):
+            raise RuntimeError("blocked")
+
+    res = Boom(pacer=Pacer(0, 0, sleep=lambda s: None)).collect("h")
+    assert not res.ok and "blocked" in res.error and res.profile is None
+
+
+def test_collect_filters_window_and_requires_profile():
+    d = load("instagram_profile.json")
+
+    class Fake(Collector):
+        platform, name = "instagram", "fake"
+
+        def _fetch(self, handle):
+            prof, posts = instagram.normalise(d["profile"], d["posts"])
+            return FetchResult(platform="instagram", source="fake", profile=prof, posts=posts)
+
+    c = Fake()
+    c.now = lambda: NOW
+    res = c.collect("fin.creator")
+    assert res.ok and len(res.posts) == 2
+
+
+def test_pacer_randomised_and_injectable():
+    slept = []
+    p = Pacer(2, 5, sleep=slept.append)
+    for _ in range(20):
+        p.wait()
+    assert all(2 <= s <= 5 for s in slept) and len(set(slept)) > 1
+
+
+def test_handle_from_url():
+    assert handle_from_url("https://www.linkedin.com/in/asha-rao/?x=1", ("in",)) == "asha-rao"
+    assert handle_from_url("@fin") == "fin"
+
+
+def test_registry_rejects_wrong_platform():
+    cfg = load_config()
+    cfg["collectors"]["x"] = "instaloader"
+    try:
+        get_collector("x", cfg, {})
+        assert False
+    except ValueError:
+        pass
+
+
+def test_fetchresult_roundtrip():
+    d = load("instagram_profile.json")
+    prof, posts = instagram.normalise(d["profile"], d["posts"])
+    r = FetchResult(platform="instagram", source="s", profile=prof, posts=posts)
+    r2 = FetchResult.from_dict(r.to_dict())
+    assert r2.profile == prof and r2.posts == posts and r2.ok
+
+
+def _result():
+    d = load("instagram_profile.json")
+    prof, posts = instagram.normalise(d["profile"], d["posts"])
+    return FetchResult(platform="instagram", source="instaloader", profile=prof, posts=posts[:2])
+
+
+def test_pilot_compare_pass_and_fail():
+    res = _result()
+    m = scraped_metrics(res)
+    assert m["followers"] == 5000 and m["posts_90d"] == 2 and m["avg_likes"] == 300 and m["avg_views"] == 9000
+    rows = compare(res, {"followers": 5000, "avg_likes": 300, "avg_comments": 20, "avg_views": None})
+    st = {r["metric"]: r["status"] for r in rows}
+    assert st == {"followers": "PASS", "avg_likes": "PASS", "avg_comments": "FAIL"}  # 15 vs 20
+    assert pct_diff(5090, 5000) < 2 and pct_diff(5110, 5000) > 2
+
+
+def test_pilot_no_data_and_report():
+    fail = FetchResult.failure("x", "twscrape", "login failed")
+    rows = compare(fail, {"followers": 100})
+    assert rows[0]["status"] == "NO DATA"
+    spec = {"platform": "x", "handle": "h", "expected": {}}
+    rep = format_report([(spec, fail, rows)])
+    assert "NO DATA" in rep and "FAIL" in rep and "login failed" in rep
+
+
+def test_read_pilot_csv():
+    rows = read_pilot_csv(str(FIX / "pilot_ok.csv"))
+    assert rows[0]["platform"] == "instagram" and rows[0]["expected"]["followers"] == 5000

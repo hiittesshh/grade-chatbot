@@ -7,13 +7,14 @@ min_seconds = 4
 max_seconds = 12
 
 [collectors]        # linkedin_api | linkedin_playwright | instaloader | twscrape | youtube_api | apify
-linkedin  = "linkedin_api"
+linkedin  = "apify"
 instagram = "instaloader"
 x         = "twscrape"
 youtube   = "youtube_api"
 
 [apify.actors]      # Apify actor ids (owner~name). Check these on apify.com before first use.
 linkedin  = "apimaestro~linkedin-profile-posts"
+linkedin_profile = "apimaestro~linkedin-profile-detail"   # followers and connections (posts scraper lacks them)
 instagram = "apify~instagram-scraper"
 x         = "apidojo~tweet-scraper"
 youtube   = "streamers~youtube-scraper"

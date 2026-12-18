@@ -184,3 +184,14 @@ def test_linkedin_company_updates_v2_shape():
     assert [p.likes for p in posts] == [4, 15]
     assert posts[0].comments == 0 and posts[0].type == "video"
     assert posts[0].text.startswith("We've made several improvements")
+
+def test_apify_linkedin_posts_shape():
+    """Real apimaestro~linkedin-profile-posts output (Dec 2026)."""
+    import json
+    from pathlib import Path
+    from hiring.collectors.apify import normalise
+    items = json.loads((Path(__file__).parent / "fixtures/collectors/apify_linkedin_posts.json").read_text())
+    _, posts = normalise("linkedin", items, "arvindverse")
+    assert posts[0].date.startswith("2026-11-25")
+    assert (posts[0].likes, posts[0].comments, posts[0].shares) == (3, 0, 0)
+    assert posts[1].likes == 14 and posts[1].comments == 2

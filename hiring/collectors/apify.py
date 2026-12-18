@@ -70,10 +70,11 @@ def normalise(platform: str, items: list[dict], handle: str) -> tuple[Profile | 
     for p in posts_raw:
         if not isinstance(p, dict):
             continue
-        dt = parse_dt(pick(p, "timestamp", "createdAt", "date", "postedAt.date", "postedAtISO", "publishedAt",
-                           "uploadDate", "date_utc"))
+        dt = parse_dt(pick(p, "timestamp", "createdAt", "date", "postedAt.date", "posted_at.date", "postedAtISO",
+                           "publishedAt", "uploadDate", "date_utc"))
         default_t = {"x": "text", "youtube": "video", "linkedin": "text"}.get(platform, "image")
-        likes = pick(p, "likesCount", "likeCount", "likes", "numLikes", "stats.likes", "stats.reactions")
+        likes = pick(p, "likesCount", "likeCount", "likes", "numLikes", "stats.total_reactions", "stats.likes",
+                     "stats.reactions")
         comments = pick(p, "commentsCount", "replyCount", "commentCount", "comments", "numComments", "stats.comments")
         shares = pick(p, "retweetCount", "shares", "numShares", "reposts", "stats.reposts")
         out.append(Post(
@@ -116,13 +117,36 @@ class ApifyCollector(Collector):
             "instagram": f"https://www.instagram.com/{h}/", "x": f"https://x.com/{h}",
             "youtube": f"https://www.youtube.com/@{h}", "linkedin": f"https://www.linkedin.com/in/{h}/"}[self.platform]
         payload = build_input(self.platform, h, url, self.window_days, ap.get("inputs", {}).get(self.platform, {}))
-        self.pacer.wait()
+        timeout = int(ap.get("timeout_seconds", 300))
+        # No pacing: Apify runs on its own infrastructure, not our accounts.
         r = requests.post(f"{BASE}/acts/{actor}/run-sync-get-dataset-items", params={"token": token},
-                          json=payload, timeout=int(ap.get("timeout_seconds", 300)))
+                          json=payload, timeout=timeout)
         if r.status_code >= 300:
             return FetchResult.failure(self.platform, self.name, f"Apify HTTP {r.status_code}: {r.text[:200]}")
         items = r.json()
+        raw: dict | list = items
+        profile_actor = ap.get("actors", {}).get(f"{self.platform}_profile")
+        if self.platform == "linkedin" and profile_actor:
+            # The posts scraper has no follower count; a second scraper reads the profile itself.
+            rp = requests.post(f"{BASE}/acts/{profile_actor}/run-sync-get-dataset-items", params={"token": token},
+                               json={"username": h}, timeout=timeout)
+            if rp.status_code >= 300:
+                return FetchResult.failure(self.platform, self.name,
+                                           f"Apify profile HTTP {rp.status_code}: {rp.text[:200]}")
+            prof_items = rp.json()
+            raw = {"posts": items, "profile": prof_items}
+            if not items and prof_items:
+                items = [{}]   # profile exists but has no posts
         profile, posts = normalise(self.platform, items, h)
         if profile is None:
-            return FetchResult.failure(self.platform, self.name, "Apify returned no data", items)
-        return FetchResult(platform=self.platform, source=self.name, profile=profile, posts=posts, raw=items)
+            return FetchResult.failure(self.platform, self.name, "Apify returned no data", raw)
+        if isinstance(raw, dict) and raw.get("profile"):
+            basic = (raw["profile"][0] or {}).get("basic_info") or {}
+            profile.followers = to_int(basic.get("follower_count")) if basic.get("follower_count") is not None \
+                else profile.followers
+            profile.connections = to_int(basic.get("connection_count")) if basic.get("connection_count") is not None \
+                else profile.connections
+            profile.bio = basic.get("headline") or basic.get("about") or profile.bio
+            profile.url = profile.url or f"https://www.linkedin.com/in/{h}/"
+            posts = [p for p in posts if p.date or p.likes is not None]
+        return FetchResult(platform=self.platform, source=self.name, profile=profile, posts=posts, raw=raw)

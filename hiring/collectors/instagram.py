@@ -49,7 +49,13 @@ class InstagramCollector(Collector):
                                     download_video_thumbnails=False, save_metadata=False,
                                     compress_json=False, max_connection_attempts=1)
         sess = Path(creds.get("session_file") or "sessions/instagram.session")
-        if creds.get("username"):
+        if creds.get("sessionid") and creds.get("csrftoken"):
+            # Reuse a logged-in browser session instead of a password login.
+            cookies = {"sessionid": creds["sessionid"], "csrftoken": creds["csrftoken"]}
+            if creds.get("ds_user_id"):
+                cookies["ds_user_id"] = str(creds["ds_user_id"])
+            L.load_session(creds.get("username") or "cookie-session", cookies)
+        elif creds.get("username"):
             if sess.exists():
                 L.load_session_from_file(creds["username"], str(sess))
             else:

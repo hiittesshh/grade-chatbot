@@ -47,7 +47,12 @@ def load_toml(path: Path) -> dict:
 
 def load_config(path: str | Path | None = None) -> dict:
     p = Path(path) if path else ROOT / "config.toml"
-    return _merge(DEFAULT_CONFIG, load_toml(p))
+    cfg = _merge(DEFAULT_CONFIG, load_toml(p))
+    if os.environ.get("HIRING_DB"):          # lets the dashboard/demo point at another database
+        cfg["general"]["db_path"] = os.environ["HIRING_DB"]
+    if os.environ.get("HIRING_DATA_DIR"):
+        cfg["general"]["data_dir"] = os.environ["HIRING_DATA_DIR"]
+    return cfg
 
 
 def load_secrets(path: str | Path | None = None) -> dict:

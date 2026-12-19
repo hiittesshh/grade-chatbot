@@ -93,7 +93,10 @@ def warnings(score: dict, cand: dict, fetches: dict) -> list[str]:
     for plat in ("linkedin", "instagram"):
         name = PLATFORM_NAMES[plat]
         if f"{plat}_ai_missing" in codes:
-            out.append(f"{name} posts not assessed")
+            res = fetches.get(plat)
+            posts = res.get("posts") if isinstance(res, dict) else getattr(res, "posts", None)
+            out.append(f"No {name} posts in the last 90 days" if res is not None and not posts
+                       else f"{name} posts not assessed")
         if f"{plat}_engagement_missing" in codes:
             out.append(f"{name} likes and comments not visible")
         if f"{plat}_reach_missing" in codes:

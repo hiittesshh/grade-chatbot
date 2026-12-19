@@ -210,3 +210,32 @@ def test_apify_instagram_posts_and_profile_shape():
     assert len(posts) == 26 and all(p.date for p in posts)
     reels = [p for p in posts if p.views is not None]
     assert len(reels) == 13 and all(p.type in ("reel", "video") for p in reels)
+
+def test_apify_linkedin_reposts_are_not_the_candidates_posts():
+    """A repost carries the original author's likes (Dec 2026: 9,788 likes credited to a 2.3K-follower profile)."""
+    from hiring.collectors.apify import own_linkedin_posts
+    def item(i, kind, username):
+        return {"url": str(i), "post_type": kind, "author": {"username": username}}
+    items = [item(1, "regular", "asha-rao"), item(2, "repost", "swiggy-instamart"), item(3, "quote", "asha-rao"),
+             item(4, "regular", None), item(5, "regular", "someone-else"), item(6, "regular", "Asha-New"),
+             item(7, "repost", "asha-rao")]
+    kept = own_linkedin_posts(items, {"asha-rao", "asha-new", None})
+    assert [p["url"] for p in kept] == ["1", "3", "4", "6"]
+
+
+def test_apify_linkedin_fetch_drops_reposts_and_keeps_profile(monkeypatch):
+    from hiring.collectors import apify
+    posts = [{"url": "r", "post_type": "repost", "author": {"username": "big-brand"}, "text": "viral",
+              "posted_at": {"date": "2026-12-01 10:00:00"}, "stats": {"total_reactions": 9788, "comments": 184}}]
+    profile = [{"basic_info": {"public_identifier": "asha-rao", "follower_count": 2342, "headline": "Writer"}}]
+
+    class R:
+        status_code = 200
+        def __init__(self, d): self.d = d
+        def json(self): return self.d
+    answers = iter([R(posts), R(profile)])
+    monkeypatch.setattr(apify.requests, "post", lambda *a, **k: next(answers))
+    cfg = {"apify": {"actors": {"linkedin": "a", "linkedin_profile": "b"}}}
+    res = apify.ApifyCollector("linkedin", secrets={"apify": {"token": "t"}}, config=cfg)._fetch("asha-rao")
+    assert res.ok and res.posts == [] and res.profile.followers == 2342
+    assert res.raw["posts"] == posts   # the untouched data is still saved

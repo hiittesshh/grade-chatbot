@@ -86,6 +86,19 @@ def normalise(platform: str, items: list[dict], handle: str) -> tuple[Profile | 
     return prof, out
 
 
+def own_linkedin_posts(items: list[dict], own_ids: set[str]) -> list[dict]:
+    """Drop reposts and posts written by someone else: their likes belong to the original author.
+    A post shared into a group has no author username (the author is the group) and is kept."""
+    own = {i.lower() for i in own_ids if i}
+    out = []
+    for p in items:
+        author = str(pick(p, "author.username", default="") or "").lower()
+        if p.get("post_type") == "repost" or (author and author not in own):
+            continue
+        out.append(p)
+    return out
+
+
 def build_input(platform: str, handle: str, url: str, days: int, extra: dict) -> dict:
     """Inputs are capped so we only pay for what the 90-day window can use (Apify bills per result)."""
     from datetime import datetime, timedelta, timezone
@@ -161,6 +174,10 @@ class ApifyCollector(Collector):
                                            f"Apify profile HTTP {rp.status_code}: {rp.text[:200]}")
             prof_items = rp.json()
             raw = {"posts": items, "profile": prof_items}
+            if self.platform == "linkedin":
+                # public_identifier: the current profile name, which can differ from the one in the shared link
+                basic = (prof_items[0] or {}).get("basic_info") or {} if prof_items else {}
+                items = own_linkedin_posts(items, {h, basic.get("public_identifier")})
             if not items and prof_items:
                 items = [{}]   # profile exists but has no posts
         profile, posts = normalise(self.platform, items, h)

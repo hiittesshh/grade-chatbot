@@ -32,17 +32,26 @@ DEFAULT_TEMPLATE = {
     "sender_address": "harshita@grade.capital",
     "sender_name": "Harshita Raikwar",
     "role": "Social Presence Officer",
-    "subject": "You've been shortlisted for Social Presence Officer at Grade Capital",
-    "body": """Hi {first_name},
+    "subject": "Update on your application for {role}: Grade Capital",
+    "body": """Dear {first_name},
 
-Thank you for applying for the Social Presence Officer role at Grade Capital.
+Thank you for applying for the {role} role at Grade Capital. We truly appreciate the time and effort you put into your application.
 
-We're happy to let you know you've been shortlisted for the next round. Our team will reach out to you shortly with the next steps.
+We're happy to let you know that you've been shortlisted for the next round. Our team will reach out to you shortly with the next steps.
 
-Warm regards,
-Harshita Raikwar
-Grade Capital""",
+Regards,""",
+    # the signature under the message (the logo is assets/signature_logo.png, embedded in the email)
+    "sig_company": "GRADE CAPITAL",
+    "sig_tagline": "Crypto With Confidence",
+    "sig_name": "Harshita Raikwar",
+    "sig_title": "Human Resource Executive",
+    "sig_phone": "+91- 8799701923",
+    "sig_linkedin": "",
+    "sig_website": "https://grade.capital",
 }
+SIG_FIELDS = ("sig_company", "sig_tagline", "sig_name", "sig_title", "sig_phone", "sig_linkedin", "sig_website")
+LOGO_PATH = ROOT / "assets" / "signature_logo.png"
+LOGO_CID = "gc-signature-logo"
 SAMPLE = {"name": "Priya Sharma", "role": "Social Presence Officer"}
 NO_PASSWORD = "Add the email password in Settings first."
 _EMAIL = re.compile(r"^[^@\s,;<>\"']+@[^@\s,;<>\"']+\.[^@\s,;<>\"']+$")
@@ -60,7 +69,7 @@ def load_template(path: Path | None = None) -> dict:
             data = {}
     out = dict(DEFAULT_TEMPLATE)
     for k in out:
-        if isinstance(data.get(k), str) and data[k].strip():
+        if isinstance(data.get(k), str) and (data[k].strip() or k in SIG_FIELDS):
             out[k] = data[k].replace("\r\n", "\n").replace("\r", "\n").strip()
     return out
 
@@ -89,6 +98,13 @@ def validate(tpl: dict) -> dict:
         raise ValueError("The message cannot be empty.")
     out["body"] = body
     out["role"] = _single_line("The role", tpl.get("role") or DEFAULT_TEMPLATE["role"])
+    for k in SIG_FIELDS:
+        v = str(tpl.get(k, DEFAULT_TEMPLATE[k]) or "").strip()
+        if "\n" in v or "\r" in v:
+            raise ValueError("Each signature line must be a single line.")
+        if k in ("sig_linkedin", "sig_website") and v and not re.match(r"^https?://[^\s\"'<>]+$", v):
+            raise ValueError("The LinkedIn and website links must start with https://")
+        out[k] = v
     return out
 
 
@@ -103,7 +119,7 @@ def save_template(tpl: dict, path: Path | None = None) -> dict:
     p = path or TEMPLATE_PATH
     lines = ["# Congratulations email. Not secret; edit on the Settings page or here.",
              "# Placeholders: {first_name}, {name}, {role}. The App Password is NOT here (secrets.toml, [email]).", ""]
-    for k in ("sender_address", "sender_name", "role", "subject", "body"):
+    for k in ("sender_address", "sender_name", "role", "subject", "body", *SIG_FIELDS):
         lines.append(f"{k} = {_toml_str(tpl[k])}")
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return tpl
@@ -130,14 +146,55 @@ class Rendered:
     html: str
 
 
-def render(tpl: dict, name: Optional[str], role: Optional[str] = None) -> Rendered:
+def _sig(tpl: dict, k: str) -> str:
+    return str(tpl.get(k, DEFAULT_TEMPLATE.get(k, "")) or "").strip()
+
+
+def signature_text(tpl: dict) -> str:
+    lines = [_sig(tpl, k) for k in ("sig_name", "sig_title", "sig_company", "sig_phone", "sig_website", "sig_linkedin")]
+    return "\n".join(x for x in lines if x)
+
+
+def signature_html(tpl: dict, logo_src: Optional[str]) -> str:
+    """Email-safe signature: logo on the left, a red rule, then company, tagline, links, name, title, phone."""
+    e = html.escape
+    font = "font-family:Arial,Helvetica,sans-serif;"
+    link = "color:#1155cc;font-weight:bold;text-decoration:underline"
+    links = [f'<a href="{e(_sig(tpl, k))}" style="{link}">{label}</a>'
+             for k, label in (("sig_linkedin", "LinkedIn"), ("sig_website", "Website")) if _sig(tpl, k)]
+    rows = []
+    if _sig(tpl, "sig_company"):
+        rows.append(f'<div style="{font}font-size:21px;font-weight:bold;color:#202124;line-height:1.3">{e(_sig(tpl, "sig_company"))}</div>')
+    if _sig(tpl, "sig_tagline"):
+        rows.append(f'<div style="{font}font-size:14px;color:#202124;line-height:1.5">{e(_sig(tpl, "sig_tagline"))}</div>')
+    if links:
+        rows.append(f'<div style="{font}font-size:14px;color:#202124;line-height:1.5">{" | ".join(links)}</div>')
+    for k in ("sig_name", "sig_title"):
+        if _sig(tpl, k):
+            rows.append(f'<div style="{font}font-size:14px;font-weight:bold;color:#888888;line-height:1.5">{e(_sig(tpl, k))}</div>')
+    if _sig(tpl, "sig_phone"):
+        tel = re.sub(r"[^\d+]", "", _sig(tpl, "sig_phone"))
+        rows.append(f'<div style="{font}font-size:14px;line-height:1.5"><a href="tel:{e(tel)}" style="{link}">'
+                    f'{e(_sig(tpl, "sig_phone"))}</a></div>')
+    logo = (f'<td style="padding:0 16px 0 24px;vertical-align:middle"><img src="{e(logo_src)}" width="90" height="90" '
+            f'alt="{e(_sig(tpl, "sig_company") or "Logo")}" style="display:block;border:0"></td>') if logo_src else ""
+    return ('<table cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;border-collapse:collapse"><tr>'
+            f'{logo}<td style="border-left:3px solid #c0161d;padding:2px 0 2px 12px;vertical-align:middle">'
+            f'{"".join(rows)}</td></tr></table>')
+
+
+def render(tpl: dict, name: Optional[str], role: Optional[str] = None, logo_src: Optional[str] = "cid") -> Rendered:
+    """logo_src: "cid" for a real email (the logo travels inside it), a URL for a page preview, None for no logo."""
     role = role or tpl.get("role") or DEFAULT_TEMPLATE["role"]
     subject = " ".join(fill(tpl["subject"], name, role).split())
-    text = fill(tpl["body"], name, role).strip() + "\n"
-    paras = [p for p in re.split(r"\n\s*\n", text.strip()) if p.strip()]
+    sig_t = signature_text(tpl)
+    text = fill(tpl["body"], name, role).strip() + ("\n\n" + sig_t if sig_t else "") + "\n"
+    paras = [p for p in re.split(r"\n\s*\n", fill(tpl["body"], name, role).strip()) if p.strip()]
     body = "".join(f'<p style="margin:0 0 14px">{html.escape(p).replace(chr(10), "<br>")}</p>' for p in paras)
+    if logo_src == "cid":
+        logo_src = f"cid:{LOGO_CID}" if LOGO_PATH.exists() else None
     page = ('<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1d2530">'
-            f"{body}</div>")
+            f"{body}{signature_html(tpl, logo_src)}</div>")
     return Rendered(subject, text, page)
 
 
@@ -165,6 +222,9 @@ def smtp_send(to: str, rendered: Rendered, sender_name: str, sender_address: str
     msg["Subject"] = rendered.subject
     msg.set_content(rendered.text)
     msg.add_alternative(rendered.html, subtype="html")
+    if f"cid:{LOGO_CID}" in rendered.html and LOGO_PATH.exists():
+        msg.get_body(("html",)).add_related(LOGO_PATH.read_bytes(), "image", "png", cid=f"<{LOGO_CID}>",
+                                            filename="logo.png", disposition="inline")
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as s:
         s.ehlo()
         s.starttls(context=ssl.create_default_context())

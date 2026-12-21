@@ -58,7 +58,23 @@
     <input type="text" name="subject" value="{{ email.subject }}" required></label>
   <label class="field field-body"><span>Body</span>
     <textarea name="body" rows="12" required>{{ email.body }}</textarea></label>
+
+  <h3 class="sub-h">Signature</h3>
+  <p class="hint">Added under every email, with the Grade Capital logo on the left. Leave a line empty to leave it out.</p>
+  <div class="fields fields-2">
+    <label class="field"><span>Company</span><input type="text" name="sig_company" value="{{ email.sig_company }}"></label>
+    <label class="field"><span>Tagline</span><input type="text" name="sig_tagline" value="{{ email.sig_tagline }}"></label>
+    <label class="field"><span>Name</span><input type="text" name="sig_name" value="{{ email.sig_name }}"></label>
+    <label class="field"><span>Title</span><input type="text" name="sig_title" value="{{ email.sig_title }}"></label>
+    <label class="field"><span>Phone</span><input type="text" name="sig_phone" value="{{ email.sig_phone }}"></label>
+    <label class="field"><span>Website link</span><input type="url" name="sig_website" value="{{ email.sig_website }}" placeholder="https://"></label>
+    <label class="field"><span>LinkedIn link</span><input type="url" name="sig_linkedin" value="{{ email.sig_linkedin }}" placeholder="https://www.linkedin.com/company/..."></label>
+  </div>
   <div class="form-actions"><button class="btn btn-primary" type="submit">Save email settings</button></div>
+
+  <h3 class="sub-h">How the saved email looks</h3>
+  <p class="hint">Subject: <b>{{ email_sample.subject }}</b></p>
+  <iframe class="mail-frame" title="Email preview" sandbox srcdoc="{{ email_sample.html }}"></iframe>
 
   <h3 class="sub-h">Send a test</h3>
   <p class="hint">Sends the message as typed above, filled with sample values (a candidate named Priya Sharma), to the address you type. Nothing is saved.</p>

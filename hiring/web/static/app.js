@@ -390,7 +390,15 @@
       [["From", d.sender], ["To", ex.to], ["Subject", ex.subject]].forEach(([k, v]) => {
         const r = el("div", "mail-hdr"); r.appendChild(el("b", null, k)); r.appendChild(el("span", null, v)); m.appendChild(r);
       });
-      m.appendChild(el("pre", "mail-body", ex.body));
+      if (ex.html) {
+        const f = el("iframe", "mail-frame");
+        f.title = "Email preview";
+        f.setAttribute("sandbox", "");
+        f.srcdoc = ex.html;
+        m.appendChild(f);
+      } else {
+        m.appendChild(el("pre", "mail-body", ex.body));
+      }
       box.appendChild(m);
       box.appendChild(el("p", "mail-cap", "Sent one by one, about a second apart."));
       const send = this.button(d.again ? "Send again" : "Send", "btn btn-primary", () => this.send(d, send, cancel));
@@ -446,7 +454,9 @@
     out.textContent = "Sending…";
     try {
       const r = await post("/api/email/test", { to: v("test_to"), subject: v("subject"), body: v("body"),
-        sender_name: v("sender_name"), sender_address: v("sender_address"), password: v("app_password") });
+        sender_name: v("sender_name"), sender_address: v("sender_address"), password: v("app_password"),
+        ...Object.fromEntries(["sig_company", "sig_tagline", "sig_name", "sig_title", "sig_phone", "sig_linkedin", "sig_website"]
+          .map(k => [k, v(k)])) });
       out.textContent = r.message;
       out.classList.add("ok");
     } catch (err) {

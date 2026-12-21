@@ -79,6 +79,10 @@ Raikwar"), through Google Workspace SMTP (`smtp.gmail.com`, port 587, STARTTLS).
    in `secrets.toml` under `[email] app_password` and is never shown again (the page only says "Password saved: yes").
 5. Type your own address under "Send test email to" and press **Send test email to myself** to check it works.
 
+**Signature**: every email ends with the Grade Capital signature (logo, red rule, company, tagline, LinkedIn and
+Website links, name, title, phone). The lines are edited under Settings, Email, Signature; an empty line is left out.
+The logo is `assets/signature_logo.png` and travels inside the email, so it shows without loading images from the web.
+
 **Using it**
 - The message (subject and body, with `{first_name}`, `{name}`, `{role}`) is edited on the Settings page and saved in
   `email_template.toml`, which is committed with the defaults. The first name is the first word of the candidate's

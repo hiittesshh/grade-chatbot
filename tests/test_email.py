@@ -56,9 +56,10 @@ def test_first_name():
 
 def test_default_template_matches_the_agreed_text():
     t = mailer.load_template(None if False else mailer.Path("nope.toml"))
-    assert t["subject"] == "You've been shortlisted for Social Presence Officer at Grade Capital"
+    assert t["subject"] == "Update on your application for {role}: Grade Capital"
     assert t["sender_address"] == "harshita@grade.capital" and t["sender_name"] == "Harshita Raikwar"
-    assert t["body"].startswith("Hi {first_name},\n\nThank you for applying") and t["body"].endswith("Harshita Raikwar\nGrade Capital")
+    assert t["body"].startswith("Dear {first_name},\n\nThank you for applying") and t["body"].endswith("Regards,")
+    assert t["sig_title"] == "Human Resource Executive" and t["sig_phone"] == "+91- 8799701923"
     committed = mailer.load_template()                      # the committed email_template.toml equals the defaults
     assert committed == t
 
@@ -67,7 +68,7 @@ def test_render_fills_placeholders_text_and_html():
     tpl = {**mailer.DEFAULT_TEMPLATE, "subject": "Hi {first_name} - {role}", "body": "Dear {name} <b>\n\nAbout {role} & {first_name}. {unknown}"}
     r = mailer.render(tpl, "priya nair")
     assert r.subject == "Hi Priya - Social Presence Officer"
-    assert r.text == "Dear priya nair <b>\n\nAbout Social Presence Officer & Priya. {unknown}\n"
+    assert r.text.startswith("Dear priya nair <b>\n\nAbout Social Presence Officer & Priya. {unknown}\n\nHarshita Raikwar\n")
     assert "&lt;b&gt;" in r.html and "&amp;" in r.html and "<p" in r.html and "<b>" not in r.html.replace("<br>", "")
 
 
@@ -91,7 +92,7 @@ def test_message_is_plain_plus_html_without_cc_or_bcc(env, smtp):
     m = sent_messages(smtp)[0]
     assert m["To"] == PRIYA and "Harshita Raikwar" in m["From"] and "<harshita@grade.capital>" in m["From"]
     assert m["Cc"] is None and m["Bcc"] is None
-    assert m.get_body(("plain",)).get_content().startswith("Hi Priya,") and m.get_body(("html",)) is not None
+    assert m.get_body(("plain",)).get_content().startswith("Dear Priya,") and m.get_body(("html",)) is not None
     s = smtp.return_value.__enter__.return_value
     s.starttls.assert_called_once()
     s.login.assert_called_once_with("harshita@grade.capital", SECRET)
@@ -181,7 +182,7 @@ def test_routes_preview_send_and_status(env, smtp):
     with_password(env)
     pv = cl.post("/api/email/preview", json={"keys": []}).json()
     assert pv["password_ok"] and pv["recipients"][0]["key"] == PRIYA
-    assert pv["example"]["to"] == PRIYA and pv["example"]["body"].startswith("Hi Priya,")
+    assert pv["example"]["to"] == PRIYA and pv["example"]["body"].startswith("Dear Priya,")
     assert SECRET not in str(pv)
 
     r = cl.post("/api/email/send", json={"keys": [PRIYA]}).json()
@@ -275,3 +276,39 @@ def test_shortlisted_page_lists_people_with_email_buttons(env, smtp):
     assert "Email is not set up yet" not in page and "Send again" in page and "Congratulations email sent · " in page
     assert "Send email to all not yet emailed (0)" in page and "1 emailed" in page
     assert SECRET not in page
+
+
+def test_signature_with_embedded_logo_and_links(env, smtp):
+    c = conn(env)
+    db.set_decision(c, PRIYA, "shortlisted")
+    tpl = {**mailer.load_template(), "sig_linkedin": "https://www.linkedin.com/company/example"}
+    mailer.send_to_candidates(c, [PRIYA], tpl, SECRET, delay=0)
+    m = sent_messages(smtp)[0]
+    page = m.get_body(("html",)).get_content()
+    assert "GRADE CAPITAL" in page and "Crypto With Confidence" in page and "Human Resource Executive" in page
+    assert 'href="tel:+918799701923"' in page and ">LinkedIn</a>" in page and 'href="https://grade.capital"' in page
+    assert "border-left:3px solid #c0161d" in page and f'src="cid:{mailer.LOGO_CID}"' in page
+    imgs = [p for p in m.walk() if p.get_content_type() == "image/png"]
+    assert len(imgs) == 1 and imgs[0]["Content-ID"] == f"<{mailer.LOGO_CID}>"
+    plain = m.get_body(("plain",)).get_content()
+    assert plain.rstrip().endswith("https://www.linkedin.com/company/example") and "Human Resource Executive" in plain
+    assert m["Bcc"] is None and m["Cc"] is None
+
+
+def test_empty_linkedin_is_left_out_and_bad_links_refused(tmp_path):
+    r = mailer.render({**mailer.DEFAULT_TEMPLATE, "sig_linkedin": ""}, "priya")
+    assert ">LinkedIn<" not in r.html and ">Website<" in r.html
+    with pytest.raises(ValueError):
+        mailer.save_template({**mailer.DEFAULT_TEMPLATE, "sig_website": "javascript:alert(1)"}, tmp_path / "t.toml")
+    with pytest.raises(ValueError):
+        mailer.save_template({**mailer.DEFAULT_TEMPLATE, "sig_name": "a\nBcc: x@y.com"}, tmp_path / "t.toml")
+
+
+def test_preview_shows_signature_and_logo_is_served(env, smtp):
+    cl = app_client(env)
+    cl.post("/api/decision", json={"key": PRIYA, "status": "shortlisted"})
+    ex = cl.post("/api/email/preview", json={"keys": [PRIYA]}).json()["example"]
+    assert "Human Resource Executive" in ex["html"] and 'src="/email/logo.png"' in ex["html"]
+    assert cl.get("/email/logo.png").headers["content-type"] == "image/png"
+    page = cl.get("/settings").text
+    assert 'name="sig_linkedin"' in page and "mail-frame" in page

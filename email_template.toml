@@ -4,15 +4,20 @@
 sender_address = "harshita@grade.capital"
 sender_name = "Harshita Raikwar"
 role = "Social Presence Officer"
-subject = "You've been shortlisted for Social Presence Officer at Grade Capital"
+subject = "Update on your application for {role}: Grade Capital"
 body = """
-Hi {first_name},
+Dear {first_name},
 
-Thank you for applying for the Social Presence Officer role at Grade Capital.
+Thank you for applying for the {role} role at Grade Capital. We truly appreciate the time and effort you put into your application.
 
-We're happy to let you know you've been shortlisted for the next round. Our team will reach out to you shortly with the next steps.
+We're happy to let you know that you've been shortlisted for the next round. Our team will reach out to you shortly with the next steps.
 
-Warm regards,
-Harshita Raikwar
-Grade Capital
+Regards,
 """
+sig_company = "GRADE CAPITAL"
+sig_tagline = "Crypto With Confidence"
+sig_name = "Harshita Raikwar"
+sig_title = "Human Resource Executive"
+sig_phone = "+91- 8799701923"
+sig_linkedin = ""
+sig_website = "https://grade.capital"

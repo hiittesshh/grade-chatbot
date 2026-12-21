@@ -241,8 +241,9 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             out["message"] = mailer.NO_PASSWORD
         if p["recipients"]:
             r = mailer.render(template(), p["recipients"][0]["name"])
+            web = mailer.render(template(), p["recipients"][0]["name"], logo_src=LOGO_URL)
             out["example"] = {"to": p["recipients"][0]["email"], "name": p["recipients"][0]["name"],
-                              "subject": r.subject, "body": r.text}
+                              "subject": r.subject, "body": r.text, "html": web.html}
         return out
 
     @app.post("/api/email/preview")
@@ -264,8 +265,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
 
     @app.post("/api/email/test")
     def email_test(body: dict):
-        tpl = {**template(), **{k: str(body[k]) for k in ("subject", "body", "sender_name", "sender_address")
-                                if k in body}}
+        tpl = {**template(), **{k: str(body[k]) for k in ("subject", "body", "sender_name", "sender_address",
+                                                          *mailer.SIG_FIELDS) if k in body}}
         pw = "".join(str(body.get("password") or "").split()) or password()
         try:
             r = mailer.send_test(str(body.get("to") or ""), tpl, pw)
@@ -282,7 +283,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             mailer.save_template({"subject": str(form.get("subject") or ""), "body": str(form.get("body") or ""),
                                   "sender_name": str(form.get("sender_name") or ""),
                                   "sender_address": str(form.get("sender_address") or ""),
-                                  "role": template()["role"]}, email_template_file)
+                                  "role": template()["role"],
+                                  **{k: str(form.get(k) or "") for k in mailer.SIG_FIELDS}}, email_template_file)
             if str(form.get("app_password") or "").strip():
                 S.set_email_password(str(form["app_password"]), secrets_file)
         except ValueError as e:
@@ -301,7 +303,13 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         return page(request, "settings.html", "settings", rows=rows,
                     have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error,
                     email=template(), have_email_password=bool(password()),
-                    email_sample=mailer.render(template(), mailer.SAMPLE["name"]))
+                    email_sample=mailer.render(template(), mailer.SAMPLE["name"], logo_src=LOGO_URL))
+
+    @app.get(LOGO_URL)
+    def signature_logo():
+        if not mailer.LOGO_PATH.exists():
+            return Response(status_code=404)
+        return FileResponse(mailer.LOGO_PATH, media_type="image/png")
 
     @app.post("/settings")
     async def save_settings(request: Request):
@@ -317,6 +325,9 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         return RedirectResponse(f"/settings?msg={quote(msg)}", 303)
 
     return app
+
+
+LOGO_URL = "/email/logo.png"
 
 
 def _overview(r: dict) -> dict:

@@ -86,6 +86,12 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         return page(request, "board.html", "candidates", b=b, tabs=board.TABS, tab=tab,
                     running=any(j.state == "running" for j in jobs.values()))
 
+    @app.get("/shortlisted", response_class=HTMLResponse)
+    def shortlisted_page(request: Request):
+        s = board.shortlisted(conn(), cfg())
+        return page(request, "shortlisted.html", "shortlisted", s=s, password_ok=bool(password()),
+                    sender=f"{template()['sender_name']} <{template()['sender_address']}>")
+
     @app.get("/panel", response_class=HTMLResponse)
     def panel(request: Request, key: str):
         p = board.panel(conn(), key, cfg(), rubric())

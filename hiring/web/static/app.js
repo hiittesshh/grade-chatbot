@@ -87,7 +87,7 @@
       $$(".card").forEach(c => { const m = this.matches(c); c.hidden = !m; c.classList.remove("leaving"); if (m) shown++; });
       const bulk = $("[data-email-bulk]");
       if (bulk) {
-        bulk.hidden = this.tab !== "shortlisted";
+        bulk.hidden = !$$(".card").some(c => c.dataset.status === "shortlisted");
         const n = $$(".card").filter(c => c.dataset.status === "shortlisted" && c.dataset.emailed !== "1").length;
         $("[data-email-n]").textContent = n;
         bulk.classList.toggle("btn-primary", n > 0);
@@ -426,6 +426,13 @@
       this.dlg.addEventListener("close", () => location.reload(), { once: true });
     },
   };
+
+  /* Shortlisted page: one button per person, and one for everyone not yet emailed */
+  document.addEventListener("click", e => {
+    const row = e.target.closest("[data-email-row]");
+    if (row) return Mail.open({ keys: [row.closest("tr").dataset.key], again: row.dataset.again === "1" });
+    if (e.target.closest("[data-email-all]")) Mail.open({ keys: [], again: false });
+  });
 
   /* settings: the test email uses what is typed in the form, without saving it */
   document.addEventListener("click", async e => {

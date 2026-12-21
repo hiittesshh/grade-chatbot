@@ -364,3 +364,12 @@ th[aria-sort="descending"] .arrow::after { content: "↓"; color: var(--pine); }
 .mail-ok { color: var(--pine); font-size: 14px; margin: 0 0 10px; }
 .mail-bad { color: var(--brick); font-weight: 600; font-size: 14px; margin: 0 0 4px; }
 @media (max-width: 640px) { .fields-2 { grid-template-columns: 1fr; } }
+
+/* Shortlisted page */
+.sl-from { margin: 0; font-size: 14px; color: var(--ink-2); }
+.sl-warn { margin: 0 0 18px; padding: 12px 16px; border-radius: 8px; background: #FBF3E4; color: var(--ink); font-size: 14.5px; }
+.sl-grid td { vertical-align: middle; }
+.sl-grid .sl-name a { color: var(--ink); font-weight: 500; text-decoration: none; }
+.sl-grid .sl-name a:hover { text-decoration: underline; }
+.sl-grid .na { color: var(--ink-3); }
+.sl-help { margin-top: 14px; }

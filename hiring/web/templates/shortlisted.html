@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Shortlisted{% endblock %}
+{% block wrapclass %} wrap-wide{% endblock %}
+{% block main %}
+{% set n = s.rows|length %}
+<div class="head">
+  <h1>Shortlisted</h1>
+  <p class="head-meta">{{ n }} shortlisted · {{ s.sent }} emailed · {{ s.pending }} still to email</p>
+</div>
+
+{% if not n %}
+<section class="empty">
+  <h2>No one shortlisted yet</h2>
+  <p>On the Candidates page, press <b>Shortlist</b> on the people you want for the next round. They show up here, ready for the congratulations email.</p>
+  <a class="btn btn-primary" href="/">Go to candidates</a>
+</section>
+{% else %}
+
+{% if not password_ok %}
+<p class="sl-warn">Email is not set up yet. Add the Gmail App Password for harshita@grade.capital in <a href="/settings#email">Settings, Email</a>, then come back here.</p>
+{% endif %}
+
+<div class="bar">
+  <p class="sl-from">Emails are sent from <b>{{ sender }}</b>, one person per email, no CC or BCC.</p>
+  <div class="bar-right">
+    <a class="link-quiet" href="/export.csv?status=shortlisted" download>Export shortlist</a>
+    <button class="btn{% if s.pending %} btn-primary{% endif %}" type="button" data-email-all{% if not s.pending %} disabled{% endif %}>
+      Send email to all not yet emailed ({{ s.pending }})</button>
+  </div>
+</div>
+
+<div class="grid-wrap">
+<table class="grid sl-grid">
+  <thead><tr>
+    <th scope="col" class="r">Rank</th><th scope="col">Name</th><th scope="col" class="r">Score</th>
+    <th scope="col">Email address</th><th scope="col">Phone</th><th scope="col">Location</th><th scope="col">Notice</th>
+    <th scope="col">Congratulations email</th><th scope="col"><span class="sr">Action</span></th>
+  </tr></thead>
+  <tbody>
+  {% for r in s.rows %}
+    <tr data-key="{{ r.key }}">
+      <td class="r">{{ loop.index }}</td>
+      <td class="sl-name"><a href="/?c={{ r.key|urlencode }}">{{ r.name }}</a></td>
+      <td class="r"><b>{{ r.total|score }}</b></td>
+      <td>{% if r.address %}{{ r.address }}{% else %}<span class="na">No email address</span>{% endif %}</td>
+      <td>{{ r.phone or '' }}</td>
+      <td>{{ r.location }}</td>
+      <td>{{ r.notice }}</td>
+      <td class="email-{{ r.email.state or 'none' }}">{{ r.email.text if r.email.state else 'Not sent yet' }}</td>
+      <td>
+        {% if not r.can_email %}<span class="na">Cannot email</span>
+        {% elif r.email.sent %}<button class="btn btn-sm" type="button" data-email-row data-again="1">Send again</button>
+        {% else %}<button class="btn btn-sm btn-primary" type="button" data-email-row>Send email</button>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="note-line sl-help">Every button shows the exact email and asks you to confirm before anything is sent.</p>
+{% endif %}
+{% endblock %}

@@ -255,3 +255,23 @@ def test_password_never_in_any_page(env, smtp):
     assert 'value="' + SECRET not in cl.get("/settings").text
     assert SECRET not in cl.post("/api/email/preview", json={"keys": []}).text
     assert SECRET not in cl.post("/api/email/test", json={"to": "me@example.com"}).text
+
+
+def test_shortlisted_page_lists_people_with_email_buttons(env, smtp):
+    cl = app_client(env)
+    for k in [r["candidate_key"] for r in conn(env).execute("SELECT candidate_key FROM decisions")]:
+        cl.post("/api/decision", json={"key": k, "status": None})
+    empty = cl.get("/shortlisted")
+    assert empty.status_code == 200 and "No one shortlisted yet" in empty.text
+    cl.post("/api/decision", json={"key": PRIYA, "status": "shortlisted"})
+    cl.post("/api/decision", json={"key": MEERA, "status": "maybe"})
+    page = cl.get("/shortlisted").text
+    assert PRIYA in page and MEERA not in page
+    assert "Email is not set up yet" in page and "data-email-row" in page and "data-email-all" in page
+    assert "Send email to all not yet emailed (1)" in page and 'href="/shortlisted"' in page
+    with_password(env)
+    cl.post("/api/email/send", json={"keys": [PRIYA]})
+    page = cl.get("/shortlisted").text
+    assert "Email is not set up yet" not in page and "Send again" in page and "Congratulations email sent · " in page
+    assert "Send email to all not yet emailed (0)" in page and "1 emailed" in page
+    assert SECRET not in page

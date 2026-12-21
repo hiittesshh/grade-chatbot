@@ -108,6 +108,19 @@ def board(conn, config: dict) -> dict:
             "awaiting": sum(1 for x in cards if x["pending"])}
 
 
+def shortlisted(conn, config: dict) -> dict:
+    """The Shortlisted page: shortlisted candidates best first, with contact details and email state."""
+    b = board(conn, config)
+    rows = []
+    for x in (x for x in b["cards"] if x["status"] == "shortlisted"):
+        c = db.candidate_row(conn, x["key"])
+        addr = (c["email"] or "").strip()
+        rows.append({**x, "address": addr, "phone": (c["phone"] or "").strip(),
+                     "can_email": mailer.valid_address(addr)})
+    return {"rows": rows, "pending": sum(1 for r in rows if not r["email"]["sent"] and r["can_email"]),
+            "sent": sum(1 for r in rows if r["email"]["sent"])}
+
+
 def counts(cards: list[dict]) -> dict:
     out = {t: 0 for t, _ in TABS}
     out["all"] = len(cards)

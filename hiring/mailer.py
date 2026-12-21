@@ -46,7 +46,7 @@ Regards,""",
     "sig_name": "Harshita Raikwar",
     "sig_title": "Human Resource Executive",
     "sig_phone": "+91- 8799701923",
-    "sig_linkedin": "",
+    "sig_linkedin": "https://www.linkedin.com/company/grade-capital",
     "sig_website": "https://grade.capital",
 }
 SIG_FIELDS = ("sig_company", "sig_tagline", "sig_name", "sig_title", "sig_phone", "sig_linkedin", "sig_website")

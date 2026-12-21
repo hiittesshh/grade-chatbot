@@ -81,9 +81,15 @@ def normalise(platform: str, items: list[dict], handle: str) -> tuple[Profile | 
             id=str(pick(p, "id", "shortCode", "url", "postUrl", "urn", default=len(out))),
             date=dt.isoformat() if dt else "",
             text=str(pick(p, "caption", "text", "fullText", "title", default="") or ""),
-            type=_type(p, default_t), likes=to_int(likes), comments=to_int(comments), shares=to_int(shares),
-            views=to_int(pick(p, "videoPlayCount", "videoViewCount", "viewCount", "views", "playCount", "numViews"))))
+            type=_type(p, default_t), likes=count(likes), comments=count(comments), shares=count(shares),
+            views=count(pick(p, "videoPlayCount", "videoViewCount", "viewCount", "views", "playCount", "numViews"))))
     return prof, out
+
+
+def count(value):
+    """A count from Apify; negative means hidden (Instagram reports hidden likes as -1), which is unknown, not zero."""
+    n = to_int(value)
+    return None if n is None or n < 0 else n
 
 
 def own_linkedin_posts(items: list[dict], own_ids: set[str]) -> list[dict]:
@@ -119,6 +125,13 @@ PROFILE_INPUT = {
     "linkedin": lambda h: {"username": h},
     "instagram": lambda h: {"usernames": [h]},
 }
+
+
+def profile_error(platform: str, item: dict) -> str:
+    """The profile scraper answers some failures (e.g. its daily free-tier limit) with a message and no profile."""
+    if platform == "linkedin" and not item.get("basic_info") and item.get("message"):
+        return str(item["message"])
+    return ""
 
 
 def apply_profile(platform: str, profile: Profile, item: dict) -> None:
@@ -184,6 +197,9 @@ class ApifyCollector(Collector):
         if profile is None:
             return FetchResult.failure(self.platform, self.name, "Apify returned no data", raw)
         if isinstance(raw, dict) and raw.get("profile"):
+            err = profile_error(self.platform, raw["profile"][0] or {})
+            if err:
+                return FetchResult.failure(self.platform, self.name, f"profile could not be read: {err}", raw)
             apply_profile(self.platform, profile, raw["profile"][0] or {})
             profile.url = profile.url or url
             posts = [p for p in posts if p.date or p.likes is not None]

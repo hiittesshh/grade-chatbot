@@ -239,3 +239,34 @@ def test_apify_linkedin_fetch_drops_reposts_and_keeps_profile(monkeypatch):
     res = apify.ApifyCollector("linkedin", secrets={"apify": {"token": "t"}}, config=cfg)._fetch("asha-rao")
     assert res.ok and res.posts == [] and res.profile.followers == 2342
     assert res.raw["posts"] == posts   # the untouched data is still saved
+
+
+def test_apify_hidden_instagram_likes_are_unknown_not_negative():
+    from hiring.collectors.apify import normalise
+    from hiring import metrics
+    from hiring.models import FetchResult
+    items = [{"timestamp": "2026-12-10T10:00:00Z", "likesCount": -1, "commentsCount": 7, "videoPlayCount": 790},
+             {"timestamp": "2026-12-11T10:00:00Z", "likesCount": 40, "commentsCount": 10}]
+    prof, posts = normalise("instagram", items, "x")
+    assert posts[0].likes is None and posts[0].comments == 7 and posts[0].views == 790
+    prof.followers = 1000
+    m = metrics.compute(FetchResult("instagram", "apify", profile=prof, posts=posts), 90)
+    assert m["engagement_posts"] == 1 and m["engagement_rate"] == 0.05
+
+
+def test_apify_linkedin_profile_limit_message_is_a_failure(monkeypatch):
+    from hiring.collectors import apify
+    posts = [{"url": "a", "post_type": "regular", "author": {"username": "asha-rao"},
+              "posted_at": {"date": "2026-12-01 10:00:00"}, "stats": {"total_reactions": 5}}]
+    limit = [{"profile_input": "asha-rao", "message": "Daily free-tier limit of 20 profiles reached."}]
+
+    class R:
+        status_code = 200
+        def __init__(self, d): self.d = d
+        def json(self): return self.d
+    answers = iter([R(posts), R(limit)])
+    monkeypatch.setattr(apify.requests, "post", lambda *a, **k: next(answers))
+    cfg = {"apify": {"actors": {"linkedin": "a", "linkedin_profile": "b"}}}
+    res = apify.ApifyCollector("linkedin", secrets={"apify": {"token": "t"}}, config=cfg)._fetch("asha-rao")
+    assert not res.ok and "Daily free-tier limit" in res.error
+

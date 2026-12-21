@@ -23,7 +23,7 @@ def compute(res: Optional[FetchResult], window_days: int = 90) -> dict:
     rates = []
     if followers:
         for post in res.posts:
-            if post.likes is None and post.comments is None:
+            if post.likes is None:   # hidden or unknown likes: leave the post out rather than count zero
                 continue
             rates.append(((post.likes or 0) + (post.comments or 0)) / followers)
     m["engagement_posts"] = len(rates)

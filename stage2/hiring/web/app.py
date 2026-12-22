@@ -1,0 +1,413 @@
+"""FastAPI web app: shortlist board, candidate panel, add candidates, how we score, settings.
+
+Run:  python -m hiring web            (http://127.0.0.1:8600)
+      HIRING_DB=data/demo.db python -m hiring web --port 8601
+Server-rendered Jinja2 pages plus a little vanilla JS (static/app.js) for decisions, the panel and progress.
+All data, scoring, pipeline, rubric and settings come from the existing hiring modules.
+"""
+from __future__ import annotations
+
+import re
+import threading
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+from urllib.parse import quote
+
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from .. import board, db, mailer, pipeline, scoring, settings as S, sheet as sheet_mod
+from ..config import ROOT, load_config, load_secrets
+from . import forms
+
+HERE = Path(__file__).parent
+PLATFORM_NAMES = scoring.PLATFORM_NAMES
+FREE_TEXT = {"linkedin": "uses a spare LinkedIn account", "instagram": "uses a spare Instagram account",
+             "x": "uses spare X accounts", "youtube": "Free: Google's official API, always used"}
+
+
+@dataclass
+class Job:
+    id: str
+    total: int
+    done: int = 0
+    state: str = "running"            # running / finished / failed
+    lines: list = field(default_factory=list)
+    message: str = ""
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "total": self.total, "done": self.done, "state": self.state,
+                "lines": self.lines[-6:], "message": self.message}
+
+
+def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, config_path: Optional[str] = None,
+               rubric_path: Optional[str] = None, config_file: Optional[Path] = None,
+               secrets_file: Optional[Path] = None, runner=None, email_template_file: Optional[Path] = None,
+               email_delay: float = 1.0) -> FastAPI:
+    """db_path / data_dir / rubric_path / config_file / secrets_file let tests point at temporary files.
+    runner(cands, config, refresh, use_ai, progress) replaces pipeline.run_candidates (tests).
+    email_template_file is the congratulations template; email_delay the pause between emails in seconds."""
+    app = FastAPI(title="Grade Capital hiring", docs_url=None, redoc_url=None)
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    tpl = Jinja2Templates(directory=HERE / "templates")
+    tpl.env.filters["pts"] = lambda x: f"{x:.1f}".rstrip("0").rstrip(".") if x is not None else "–"
+    tpl.env.filters["score"] = lambda x: f"{x:.0f}" if x is not None else "–"
+    tpl.env.filters["urlq"] = lambda s: quote(str(s), safe="")
+    jobs: dict[str, Job] = {}
+    lock = threading.Lock()
+
+    def cfg() -> dict:
+        c = load_config(config_file or config_path)
+        if db_path:
+            c["general"]["db_path"] = db_path
+        if data_dir:
+            c["general"]["data_dir"] = data_dir
+        return c
+
+    def conn():
+        return db.connect(cfg()["general"]["db_path"])
+
+    def rubric() -> dict:
+        return scoring.load_rubric(rubric_path)
+
+    def page(request: Request, name: str, nav: str, **ctx) -> HTMLResponse:
+        return tpl.TemplateResponse(request, name, {"nav": nav, **ctx})
+
+    # ---------------------------------------------------------------- board + panel
+    @app.get("/", response_class=HTMLResponse)
+    def home(request: Request, tab: str = "all"):
+        c = conn()
+        b = board.board(c, cfg())
+        tab = tab if tab in dict(board.TABS) else "all"
+        return page(request, "board.html", "candidates", b=b, tabs=board.TABS, tab=tab,
+                    running=any(j.state == "running" for j in jobs.values()))
+
+    @app.get("/shortlisted", response_class=HTMLResponse)
+    def shortlisted_page(request: Request):
+        s = board.shortlisted(conn(), cfg())
+        return page(request, "shortlisted.html", "shortlisted", s=s, password_ok=bool(password()),
+                    sender=f"{template()['sender_name']} <{template()['sender_address']}>")
+
+    @app.get("/panel", response_class=HTMLResponse)
+    def panel(request: Request, key: str):
+        p = board.panel(conn(), key, cfg(), rubric())
+        if p is None:
+            return HTMLResponse("<p class='panel-missing'>This candidate is no longer in the list.</p>", 404)
+        return tpl.TemplateResponse(request, "_panel.html", {"p": p, "labels": board.STATUS_LABEL})
+
+    @app.post("/api/decision")
+    async def decision(request: Request):
+        body = await request.json()
+        key, status = body.get("key"), body.get("status") or None
+        c = conn()
+        if db.candidate_row(c, key or "") is None:
+            return JSONResponse({"ok": False, "error": "Unknown candidate."}, 404)
+        try:
+            db.set_decision(c, key, status)
+        except ValueError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, 400)
+        return {"ok": True, "status": status, "counts": board.status_counts(c)}
+
+    @app.post("/api/note")
+    async def note(request: Request):
+        body = await request.json()
+        c = conn()
+        if db.candidate_row(c, body.get("key") or "") is None:
+            return JSONResponse({"ok": False, "error": "Unknown candidate."}, 404)
+        db.set_note(c, body["key"], str(body.get("note") or "")[:2000])
+        return {"ok": True}
+
+    @app.get("/export.csv")
+    def export(status: str = "shortlisted"):
+        wanted = None if status == "all" else {s for s in status.split(",") if s}
+        data = board.export_csv(conn(), cfg(), wanted)
+        name = "candidates.csv" if wanted is None else f"{'_'.join(sorted(wanted))}.csv"
+        return Response(data, media_type="text/csv",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.get("/table", response_class=HTMLResponse)
+    def table(request: Request):
+        rows = board.table_rows(conn(), cfg())
+        return page(request, "table.html", "table", rows=rows, cols=board.TABLE_COLUMNS,
+                    shortlisted=sum(1 for r in rows if r["decision"]["raw"] == "Shortlisted"))
+
+    @app.get("/table.csv")
+    def table_csv():
+        return Response(board.table_csv(conn(), cfg()), media_type="text/csv",
+                        headers={"Content-Disposition": 'attachment; filename="candidates_table.csv"'})
+
+    @app.get("/resume")
+    def resume(key: str):
+        c = db.candidate_row(conn(), key)
+        src = (c or {}).get("resume") or ""
+        if re.match(r"https?://", src):
+            return RedirectResponse(src)
+        p = Path(src)
+        p = p if p.is_absolute() else ROOT / p
+        if src and p.is_file():
+            return FileResponse(p, filename=p.name)
+        text = (c or {}).get("resume_text")
+        if text:
+            return Response(text, media_type="text/plain; charset=utf-8")
+        return HTMLResponse("No resume file is available for this candidate.", 404)
+
+    # ---------------------------------------------------------------- add candidates
+    @app.get("/add", response_class=HTMLResponse)
+    def add(request: Request):
+        running = next((j for j in jobs.values() if j.state == "running"), None)
+        return page(request, "add.html", "add", running=running.to_dict() if running else None,
+                    ai_mode=cfg().get("ai", {}).get("mode", "files"))
+
+    @app.post("/api/preview")
+    async def preview(file: UploadFile = File(...)):
+        name = Path(file.filename or "sheet.csv").name
+        if not name.lower().endswith((".csv", ".xlsx")):
+            return JSONResponse({"ok": False, "error": "Choose a CSV or XLSX file."}, 400)
+        dest = db.resolve(cfg()["general"]["data_dir"]) / "uploads"
+        dest.mkdir(parents=True, exist_ok=True)
+        path = dest / name
+        path.write_bytes(await file.read())
+        try:
+            cands, cm = sheet_mod.import_sheet(path)
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": f"This file could not be read: {e}"}, 400)
+        known = set(db.all_candidate_keys(conn()))
+        missing = [{"email": "email", "name": "name", "linkedin": "LinkedIn link",
+                    "notice": "notice period"}[k] for k in ("email", "name", "linkedin", "notice")
+                   if k not in cm["fields"]]
+        return {"ok": True, "file": name, "count": len(cands),
+                "new": sum(1 for x in cands if x.key not in known),
+                "people": [{"name": x.name or x.email or x.phone, "location": x.location,
+                            "existing": x.key in known} for x in cands],
+                "missing_columns": missing}
+
+    @app.post("/api/run")
+    async def run(file: str = Form(...), refresh: bool = Form(False), use_ai: bool = Form(True)):
+        with lock:
+            if any(j.state == "running" for j in jobs.values()):
+                return JSONResponse({"ok": False, "error": "A run is already in progress."}, 409)
+            config = cfg()
+            path = db.resolve(config["general"]["data_dir"]) / "uploads" / Path(file).name
+            if not path.is_file():
+                return JSONResponse({"ok": False, "error": "Upload the file again."}, 400)
+            cands, _ = sheet_mod.import_sheet(path)
+            job = Job(id=uuid.uuid4().hex[:10], total=len(cands))
+            jobs[job.id] = job
+        threading.Thread(target=_run_job, args=(job, cands, config, refresh, use_ai, runner), daemon=True).start()
+        return {"ok": True, "job": job.to_dict()}
+
+    @app.get("/api/jobs/{job_id}")
+    def job_status(job_id: str):
+        j = jobs.get(job_id)
+        return j.to_dict() if j else JSONResponse({"error": "unknown job"}, 404)
+
+    # ---------------------------------------------------------------- how we score
+    @app.get("/scoring", response_class=HTMLResponse)
+    def how(request: Request, saved: Optional[int] = None, error: str = ""):
+        r = rubric()
+        return page(request, "scoring.html", "scoring", r=r, overview=_overview(r), form=forms.fields(r),
+                    saved=saved, error=error, warnings=scoring.rubric_warnings(r))
+
+    @app.post("/scoring")
+    async def save_scoring(request: Request):
+        form = await request.form()
+        try:
+            new = forms.from_form(rubric(), form)
+            scoring.save_rubric(new, rubric_path)
+        except ValueError as e:
+            return RedirectResponse(f"/scoring?error={quote(str(e))}#edit", 303)
+        n = len(pipeline.rescore_conn(conn(), cfg(), new))
+        return RedirectResponse(f"/scoring?saved={n}", 303)
+
+    # ---------------------------------------------------------------- congratulations emails
+    def template() -> dict:
+        return mailer.load_template(email_template_file)
+
+    def password() -> str:
+        return S.saved_email_password(secrets_file)
+
+    def preview_payload(c, keys: list, again: bool) -> dict:
+        if not keys:
+            keys = mailer.shortlisted_keys(c)
+        p = mailer.plan(c, keys, again)
+        out = {"ok": True, "password_ok": bool(password()), "again": again,
+               "recipients": p["recipients"], "skipped": p["skipped"],
+               "sender": f"{template()['sender_name']} <{template()['sender_address']}>"}
+        if not out["password_ok"]:
+            out["message"] = mailer.NO_PASSWORD
+        if p["recipients"]:
+            r = mailer.render(template(), p["recipients"][0]["name"])
+            web = mailer.render(template(), p["recipients"][0]["name"], logo_src=LOGO_URL)
+            out["example"] = {"to": p["recipients"][0]["email"], "name": p["recipients"][0]["name"],
+                              "subject": r.subject, "body": r.text, "html": web.html}
+        return out
+
+    @app.post("/api/email/preview")
+    async def email_preview(request: Request):
+        body = await request.json()
+        keys = [str(k) for k in (body.get("keys") or [])]
+        return preview_payload(conn(), keys, bool(body.get("again")))
+
+    @app.post("/api/email/send")
+    def email_send(body: dict):
+        if not password():
+            return JSONResponse({"ok": False, "error": mailer.NO_PASSWORD}, 400)
+        keys = [str(k) for k in (body.get("keys") or [])]
+        if not keys:
+            return JSONResponse({"ok": False, "error": "No one was chosen."}, 400)
+        res = mailer.send_to_candidates(conn(), keys, template(), password(), bool(body.get("again")),
+                                        delay=email_delay)
+        return {"ok": True, **res}
+
+    @app.post("/api/email/test")
+    def email_test(body: dict):
+        tpl = {**template(), **{k: str(body[k]) for k in ("subject", "body", "sender_name", "sender_address",
+                                                          *mailer.SIG_FIELDS) if k in body}}
+        pw = "".join(str(body.get("password") or "").split()) or password()
+        try:
+            r = mailer.send_test(str(body.get("to") or ""), tpl, pw)
+        except ValueError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, 400)
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": mailer.friendly_error(e)}, 502)
+        return {"ok": True, "message": f"Test email sent to {str(body.get('to')).strip()}.", "subject": r.subject}
+
+    @app.post("/settings/email")
+    async def save_email_settings(request: Request):
+        form = await request.form()
+        try:
+            mailer.save_template({"subject": str(form.get("subject") or ""), "body": str(form.get("body") or ""),
+                                  "sender_name": str(form.get("sender_name") or ""),
+                                  "sender_address": str(form.get("sender_address") or ""),
+                                  "role": template()["role"],
+                                  **{k: str(form.get(k) or "") for k in mailer.SIG_FIELDS}}, email_template_file)
+            if str(form.get("app_password") or "").strip():
+                S.set_email_password(str(form["app_password"]), secrets_file)
+        except ValueError as e:
+            return RedirectResponse(f"/settings?error={quote(str(e))}#email", 303)
+        return RedirectResponse(f"/settings?msg={quote('Email settings saved.')}#email", 303)
+
+    # ---------------------------------------------------------------- settings
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_page(request: Request, msg: str = "", error: str = ""):
+        c = cfg()
+        rows = []
+        for p in ("linkedin", "instagram", "x", "youtube"):
+            choice = S.collector_choice(c, p)
+            rows.append({"key": p, "name": PLATFORM_NAMES[p], "choice": choice,
+                         "free": FREE_TEXT.get(p, ""), "current": c["collectors"].get(p, "")})
+        return page(request, "settings.html", "settings", rows=rows,
+                    have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error,
+                    email=template(), have_email_password=bool(password()),
+                    email_sample=mailer.render(template(), mailer.SAMPLE["name"], logo_src=LOGO_URL))
+
+    @app.get(LOGO_URL)
+    def signature_logo():
+        if not mailer.LOGO_PATH.exists():
+            return Response(status_code=404)
+        return FileResponse(mailer.LOGO_PATH, media_type="image/png")
+
+    @app.post("/settings")
+    async def save_settings(request: Request):
+        form = await request.form()
+        choices = {p: form.get(p) for p in S.FREE if form.get(p) in S.CHOICES}
+        try:
+            S.set_collectors(choices, str(form.get("token") or "") or None, config_path=config_file,
+                             secrets_path=secrets_file)
+        except ValueError as e:
+            return RedirectResponse(f"/settings?error={quote(str(e))}", 303)
+        paid = [PLATFORM_NAMES[p] for p, ch in choices.items() if ch == "apify"]
+        msg = "Saved. " + (f"Apify reads {' and '.join(paid)}." if paid else "Every platform uses the free readers.")
+        return RedirectResponse(f"/settings?msg={quote(msg)}", 303)
+
+    return app
+
+
+LOGO_URL = "/email/logo.png"
+
+
+def _overview(r: dict) -> dict:
+    """Numbers for the 'How we score' card."""
+    li = sum(v for v in r["linkedin"].values() if isinstance(v, (int, float)))
+    ig = sum(v for v in r["instagram"].values() if isinstance(v, (int, float)))
+    w, res, pr = r["weights"], r["resume"], r["practical"]
+    notice = [("Immediate" if d == 0 else f"Up to {d} days", p) for d, p in zip(pr["notice_max_days"],
+                                                                                 pr["notice_points"])]
+    notice.append((f"More than {pr['notice_max_days'][-1]} days", pr["notice_over"]))
+    lf = r["flags"]["lacks_finance"]
+    return {
+        "parts": [
+            {"key": "resume", "name": "Resume", "points": w["resume"],
+             "what": f"Finance experience {res['finance']:g}, proven results with numbers {res['numbers']:g}, "
+                     f"AI skills {res['ai']:g}. Claude reads the resume and rates each from 1 to 5."},
+            {"key": "linkedin", "name": "LinkedIn", "points": li,
+             "what": "How often they post, how much people engage, their reach, and whether the content is "
+                     "good and about finance."},
+            {"key": "instagram", "name": "Instagram", "points": ig,
+             "what": "The same measures as LinkedIn, on Instagram."},
+            {"key": "notice", "name": "Notice period", "points": w["practical"],
+             "what": "The sooner they can join, the more points."}],
+        "total": w["resume"] + li + ig + w["practical"], "cap": w["total_cap"],
+        "bonus_x": r["bonus"]["x_max"], "bonus_yt": r["bonus"]["youtube_max"],
+        "linkedin_required": r["missing"].get("linkedin") == "ineligible",
+        "instagram_required": r["missing"].get("instagram") == "ineligible",
+        "notice": notice,
+        "lacks_finance": {"share": round(lf["social_min_share"] * 100), "finance_max": lf["finance_max"],
+                          "relevance_max": lf["relevance_low_max"]},
+    }
+
+
+def _run_job(job: Job, cands: list, config: dict, refresh: bool, use_ai: bool, runner) -> None:
+    def progress(msg: str) -> None:
+        if not msg.startswith(" "):
+            job.done = min(job.done + 1, job.total)
+            job.lines.append(f"Checking {msg} ({job.done} of {job.total})")
+            return
+        m = re.match(r"\s+scraping (\w+): (\S+)", msg)
+        if m:
+            job.lines.append(f"Reading {PLATFORM_NAMES.get(m.group(1), m.group(1))} profile @{m.group(2)}")
+        elif "failed" in msg:
+            plat = msg.strip(" !").split(" ", 1)[0]
+            job.lines.append(f"{PLATFORM_NAMES.get(plat, plat)} could not be read")
+
+    try:
+        c = db.connect(config["general"]["db_path"])
+        before = set(db.all_candidate_keys(c))
+        if runner:
+            stats = runner(cands, config, refresh, use_ai, progress)
+        else:
+            stats = pipeline.run_candidates(cands, config, load_secrets(), refresh=refresh, use_ai=use_ai,
+                                            progress=progress)
+        keys = [x.key for x in cands]
+        added = sum(1 for k in keys if k not in before)
+        waiting = 0
+        for k in keys:
+            sc = db.load_score(c, k)
+            if sc and any(f["code"] == "ai_pending" for f in sc["flags"]):
+                waiting += 1
+        job.done = job.total
+        job.message = run_message(added, len(keys) - added, waiting, getattr(stats, "failed_fetches", 0),
+                                  len(getattr(stats, "errors", []) or []))
+        job.state = "finished"
+    except Exception as e:  # noqa: BLE001
+        job.state = "failed"
+        job.message = f"The run stopped: {e}"
+
+
+def run_message(added: int, updated: int, waiting: int, failed_profiles: int = 0, problems: int = 0) -> str:
+    def n(x, one, many):
+        return f"{x} {one if x == 1 else many}"
+    parts = [f"{n(added, 'candidate', 'candidates')} added."]
+    if updated:
+        parts.append(f"{n(updated, 'candidate was', 'candidates were')} already here and updated.")
+    if waiting:
+        parts.append(f"{waiting} {'is' if waiting == 1 else 'are'} waiting for Claude's assessment.")
+    if failed_profiles:
+        parts.append(f"{n(failed_profiles, 'profile', 'profiles')} could not be read.")
+    if problems:
+        parts.append(f"{n(problems, 'candidate', 'candidates')} had a problem; see the terminal for details.")
+    return " ".join(parts)

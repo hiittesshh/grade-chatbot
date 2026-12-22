@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Candidates{% endblock %} · Grade Capital hiring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css?v=6">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="mark" href="/"><span class="mark-name">Grade Capital</span><span class="mark-sub">Hiring</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/" {% if nav == 'candidates' %}aria-current="page"{% endif %}>Candidates</a>
+      <a href="/shortlisted" {% if nav == 'shortlisted' %}aria-current="page"{% endif %}>Shortlisted</a>
+      <a href="/table"{% if nav == 'table' %}aria-current="page"{% endif %}>Table</a>
+      <a href="/add" {% if nav == 'add' %}aria-current="page"{% endif %}>Add candidates</a>
+      <a href="/scoring" {% if nav == 'scoring' %}aria-current="page"{% endif %}>How we score</a>
+      <a href="/settings" {% if nav == 'settings' %}aria-current="page"{% endif %}>Settings</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap{% block wrapclass %}{% endblock %}">
+{% block main %}{% endblock %}
+</main>
+<div class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/static/app.js?v=6"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

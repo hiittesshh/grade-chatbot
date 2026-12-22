@@ -1,0 +1,9 @@
+{"channel": {"id": "UCabc", "snippet": {"customUrl": "@finwise", "description": "Finance explained"},
+  "statistics": {"subscriberCount": "12500", "hiddenSubscriberCount": false}},
+ "videos": [
+  {"id": "v1", "snippet": {"publishedAt": "2026-12-10T10:00:00Z", "title": "Budget tips", "description": "d"},
+   "statistics": {"viewCount": "1000", "likeCount": "100", "commentCount": "10"}, "contentDetails": {"duration": "PT10M5S"}},
+  {"id": "v2", "snippet": {"publishedAt": "2026-12-01T10:00:00Z", "title": "Quick tip", "description": ""},
+   "statistics": {"viewCount": "3000", "likeCount": "300", "commentCount": "30"}, "contentDetails": {"duration": "PT45S"}},
+  {"id": "v3", "snippet": {"publishedAt": "2026-01-01T10:00:00Z", "title": "Old", "description": ""},
+   "statistics": {"viewCount": "5", "likeCount": "1"}, "contentDetails": {"duration": "PT5M"}}]}

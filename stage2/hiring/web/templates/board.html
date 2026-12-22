@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Candidates{% endblock %}
+{% block main %}
+{% set c = b.counts %}
+<div class="head">
+  <h1>Social Presence Officer</h1>
+  <p class="head-meta">{{ b.applicants }} applicant{{ '' if b.applicants == 1 else 's' }} · <span data-count-header>{{ c.shortlisted }}</span> shortlisted</p>
+</div>
+
+{% if not b.cards %}
+<section class="empty">
+  <h2>No candidates yet</h2>
+  <p>Add the applicants from the Stage 1 form. Each one gets a score from their resume, LinkedIn, Instagram and notice period, and appears here best first.</p>
+  <a class="btn btn-primary" href="/add">Add candidates</a>
+</section>
+{% else %}
+
+{% if b.awaiting or running %}
+<p class="note-line">
+  {% if running %}<a href="/add">Candidates are being added now.</a> {% endif %}
+  {% if b.awaiting %}{{ b.awaiting }} candidate{{ ' is' if b.awaiting == 1 else 's are' }} waiting for Claude's assessment, so {{ 'that score' if b.awaiting == 1 else 'their scores' }} may still go up.{% endif %}
+</p>
+{% endif %}
+
+<div class="bar">
+  <div class="tabs" role="tablist" aria-label="Filter by decision">
+    {% for t, label in tabs %}
+    <button class="tab" role="tab" data-tab="{{ t }}" aria-selected="{{ 'true' if t == tab else 'false' }}">{{ label }} <span class="tab-n" data-count="{{ t }}">{{ c[t] }}</span></button>
+    {% endfor %}
+  </div>
+  <div class="bar-right">
+    <label class="search"><span class="sr">Search candidates</span>
+      <input type="search" placeholder="Search by name or city" data-search autocomplete="off">
+    </label>
+    <button class="btn btn-sm{% if b.email_pending %} btn-primary{% endif %}" type="button" data-email-bulk hidden>Email shortlisted (<span data-email-n>{{ b.email_pending }}</span>)</button>
+    <a class="link-quiet" href="/export.csv?status=shortlisted" download>Export shortlist</a>
+  </div>
+</div>
+
+<ol class="cards" data-cards>
+{% for x in b.cards %}
+  <li class="card{% if not x.eligible %} card-muted{% endif %}" data-key="{{ x.key }}" data-status="{{ x.status or 'review' }}" data-emailed="{{ 1 if x.email.sent else 0 }}"
+      data-search="{{ (x.name ~ ' ' ~ x.location)|lower }}" tabindex="0" aria-label="Open {{ x.name }}">
+    <div class="score{% if x.pending %} score-early{% endif %}">
+      <span class="score-n">{{ x.total|score }}</span>
+      <span class="score-of">{% if x.pending %}so far{% else %}of 100{% endif %}</span>
+    </div>
+    <div class="card-main">
+      <h2 class="name">{{ x.name }}</h2>
+      <p class="meta">{% if x.location %}{{ x.location }} · {% endif %}{{ x.notice }}{% if not x.eligible %} · <span class="tag">Not eligible</span>{% endif %}</p>
+      <p class="verdict">“{{ x.verdict }}”</p>
+      {% if x.email.state %}<p class="email-line email-{{ x.email.state }}">{{ x.email.text }}</p>{% endif %}
+      {% for m in x.managed %}<p class="managed">Account they manage: @{{ m.handle }}{% if m.note %}, {{ m.note }}{% endif %}</p>{% endfor %}
+      {% if x.warnings %}
+      <ul class="warns">{% for w in x.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+    <div class="card-side">
+      <div class="decide" role="group" aria-label="Decision for {{ x.name }}">
+        <button class="d d-shortlisted" data-decide="shortlisted" aria-pressed="{{ 'true' if x.status == 'shortlisted' else 'false' }}">Shortlist</button>
+        <button class="d d-maybe" data-decide="maybe" aria-pressed="{{ 'true' if x.status == 'maybe' else 'false' }}">Maybe</button>
+        <button class="d d-rejected" data-decide="rejected" aria-pressed="{{ 'true' if x.status == 'rejected' else 'false' }}">Reject</button>
+      </div>
+      <dl class="bars">
+        {% for bar in x.bars %}
+        {% if bar.status %}
+        <div class="bar-row bar-row-na"><dt class="sr">{{ bar.label }}</dt><dd>{{ bar.status }}</dd></div>
+        {% else %}
+        <div class="bar-row">
+          <dt>{{ bar.label }}</dt>
+          <dd><span class="meter" aria-hidden="true"><i style="width: {{ bar.pct }}%"></i></span><span class="bar-v">{{ bar.points|pts }}<small>/{{ bar.max|pts }}</small></span></dd>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </dl>
+    </div>
+  </li>
+{% endfor %}
+</ol>
+<p class="empty-tab" data-empty-tab hidden></p>
+{% endif %}
+
+<div class="scrim" data-scrim hidden></div>
+<aside class="drawer" data-drawer aria-label="Candidate details" aria-hidden="true" tabindex="-1">
+  <div class="drawer-body" data-drawer-body></div>
+</aside>
+{% endblock %}
+{% block scripts %}<script>Board.init({{ tab|tojson }});</script>{% endblock %}

@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+secrets.toml
+*.session
+sessions/
+session*.json
+accounts.db
+data/
+resumes/
+*.db
+*.sqlite
+.env
+assess/

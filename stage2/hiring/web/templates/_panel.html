@@ -1,0 +1,132 @@
+<div class="p" data-panel data-key="{{ p.key }}" data-status="{{ p.status or 'review' }}">
+  <div class="p-head">
+    <div class="p-title">
+      <h2 id="panel-name">{{ p.name }}</h2>
+      <p class="meta">{{ labels[p.status] }}{% if p.decided_at %} since {{ p.decided_at }}{% endif %}{% if not p.eligible %} · <span class="tag">Not eligible</span>{% endif %}</p>
+    </div>
+    <div class="score score-lg{% if p.pending %} score-early{% endif %}">
+      <span class="score-n">{{ p.total|score }}</span>
+      <span class="score-of">{% if p.pending %}so far{% else %}of 100{% endif %}</span>
+    </div>
+    <button class="x" data-close aria-label="Close">&times;</button>
+  </div>
+
+  <div class="decide decide-wide" role="group" aria-label="Decision for {{ p.name }}">
+    <button class="d d-shortlisted" data-decide="shortlisted" aria-pressed="{{ 'true' if p.status == 'shortlisted' else 'false' }}">Shortlist</button>
+    <button class="d d-maybe" data-decide="maybe" aria-pressed="{{ 'true' if p.status == 'maybe' else 'false' }}">Maybe</button>
+    <button class="d d-rejected" data-decide="rejected" aria-pressed="{{ 'true' if p.status == 'rejected' else 'false' }}">Reject</button>
+  </div>
+
+  <section class="p-sec email-sec" data-email-section>
+    <h3>Email</h3>
+    <p class="email-line email-{{ p.email.state or 'none' }}">{{ p.email.text or 'No email sent yet.' }}</p>
+    <button class="btn btn-sm" type="button" data-email-one data-again="{{ 1 if p.email.sent else 0 }}">{{ 'Send again' if p.email.sent else 'Send congratulations email' }}</button>
+  </section>
+
+  <dl class="facts">
+    {% for label, value in p.facts %}
+    <div><dt>{{ label }}</dt><dd>{% if value %}{% if label == 'Email' %}<a href="mailto:{{ value }}">{{ value }}</a>{% else %}{{ value }}{% endif %}{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
+    {% endfor %}
+    <div><dt>Resume</dt><dd>{% if p.has_resume %}<a href="/resume?key={{ p.key|urlq }}" target="_blank" rel="noopener">Open resume</a>{% elif not p.resume_shared %}<span class="none">Resume not shared yet</span>{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
+    <div class="facts-wide"><dt>Profiles</dt><dd>{% for pr in p.profiles %}<a href="{{ pr.url }}" target="_blank" rel="noopener">{{ pr.name }}</a>{% if not loop.last %}<span class="sep"></span>{% endif %}{% else %}<span class="none">None shared</span>{% endfor %}</dd></div>
+    {% if p.other_link %}<div class="facts-wide"><dt>Shared link instead of a profile</dt><dd><a href="{{ p.other_link.url }}" target="_blank" rel="noopener">Open {{ p.other_link.site }} link</a> <span class="none">(not a social profile)</span></dd></div>{% endif %}
+    {% for m in p.managed %}<div class="facts-wide"><dt>{{ m.name }}</dt><dd>Account they manage: {% if m.url %}<a href="{{ m.url }}" target="_blank" rel="noopener">@{{ m.handle }}</a>{% else %}@{{ m.handle }}{% endif %}{% if m.note %}, {{ m.note }}{% endif %} <span class="none">(counts fully toward the score)</span></dd></div>{% endfor %}
+    {% if p.social_description %}<div class="facts-wide"><dt>Their description of the profile</dt><dd><p class="desc">{{ p.social_description }}</p></dd></div>{% endif %}
+  </dl>
+
+  <section class="p-sec">
+    <h3>Why this score</h3>
+    <p class="verdict verdict-lg">“{{ p.verdict.verdict }}”</p>
+    <div class="sc">
+      <div>
+        <h4>Strengths</h4>
+        {% if p.verdict.strengths %}<ul class="plus">{% for s in p.verdict.strengths %}<li>{{ s }}</li>{% endfor %}</ul>
+        {% else %}<p class="none">None stand out yet.</p>{% endif %}
+      </div>
+      <div>
+        <h4>Concerns</h4>
+        {% if p.verdict.concerns %}<ul class="minus">{% for s in p.verdict.concerns %}<li>{{ s }}</li>{% endfor %}</ul>
+        {% else %}<p class="none">None found.</p>{% endif %}
+      </div>
+    </div>
+    <p class="by">{% if p.verdict.source == 'claude' %}Written by Claude from the scores.{% else %}Summary generated from the scores.{% endif %}{% if p.pending %} Claude has not assessed this candidate yet.{% endif %}</p>
+  </section>
+
+  <section class="p-sec">
+    <h3>Points</h3>
+    <table class="pts">
+      {% for row in p.points %}
+      {% if row.label == 'Resume' and not p.resume_shared %}
+      <tr><th scope="row">Resume</th><td class="pts-bar"><span class="pts-note">Resume not shared yet</span></td><td class="pts-v">0<small>/{{ row.max|pts }}</small></td></tr>
+      {% else %}
+      <tr><th scope="row">{{ row.label }}</th><td class="pts-bar"><span class="meter" aria-hidden="true"><i style="width: {{ (row.points / row.max * 100) if row.max else 0 }}%"></i></span></td><td class="pts-v">{{ row.points|pts }}<small>/{{ row.max|pts }}</small></td></tr>
+      {% endif %}
+      {% endfor %}
+      <tr><th scope="row">Bonus</th><td class="pts-bar"><span class="pts-note">X and YouTube, up to {{ p.bonus.max|pts }}</span></td><td class="pts-v">{{ p.bonus.points|pts }}</td></tr>
+      <tr class="pts-total"><th scope="row">Total</th><td></td><td class="pts-v">{{ p.total|pts }}<small>/100</small></td></tr>
+    </table>
+    {% if not p.eligible %}<p class="by">A personal LinkedIn profile is required. Without one, LinkedIn and Instagram count as 0 and the candidate is listed last.</p>{% endif %}
+  </section>
+
+  <section class="p-sec">
+    <h3><label for="note-input">Note</label></h3>
+    <textarea id="note-input" class="note" data-note rows="2" placeholder="Anything to remember about this candidate">{{ p.note }}</textarea>
+    <p class="by" data-note-state>Saved automatically.</p>
+  </section>
+
+  <details class="more">
+    <summary>Details</summary>
+
+    <h4>Profile numbers</h4>
+    <div class="plats">
+      {% for pl in p.platforms %}
+      <div class="plat">
+        <div class="plat-h"><b>{{ pl.name }}</b>{% if pl.bonus %}<span class="dim"> bonus</span>{% endif %}
+          {% if pl.max %}<span class="plat-pts">{{ pl.points|pts }}<small>/{{ pl.max|pts }}</small></span>{% endif %}</div>
+        {% if pl.handle %}<div class="dim">{% if pl.url %}<a href="{{ pl.url }}" target="_blank" rel="noopener">@{{ pl.handle }}</a>{% else %}@{{ pl.handle }}{% endif %}{% if pl.account %} · {{ 'Account they manage' if pl.account.kind == 'managed' else 'Their own account' }}{% if pl.account.note and pl.account.kind == 'managed' %}: {{ pl.account.note }}{% endif %}{% endif %}</div>{% endif %}
+        {% if pl.numbers %}
+        <dl class="nums">{% for k, v in pl.numbers.items() %}<div><dt>{{ k }}</dt><dd>{{ v if v is not none else '–' }}</dd></div>{% endfor %}</dl>
+        {% else %}
+        <p class="dim">{{ pl.status }}{% if pl.problem %}: {{ pl.problem }}{% endif %}{% if pl.bonus and pl.status == 'Not shared' %}. Costs nothing.{% endif %}</p>
+        {% endif %}
+        {% if pl.judgement %}
+          {% if pl.judgement.pending %}<p class="dim">Posts awaiting Claude's assessment.</p>
+          {% else %}<p class="small">Claude on the posts: quality {{ pl.judgement.quality }}/5, finance relevance {{ pl.judgement.relevance }}/5{% if pl.judgement.credibility %}, credibility {{ pl.judgement.credibility }}/5{% endif %}. {{ pl.judgement.reason }}</p>{% endif %}
+        {% endif %}
+        {% if pl.source %}<p class="tiny">Source {{ pl.source }}, fetched {{ pl.fetched_at }} UTC</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <h4>Resume, as Claude read it</h4>
+    {% if p.resume_rows %}
+      {% for r in p.resume_rows %}
+      <blockquote class="q"><p>{{ r.reason }}</p><footer>{{ r.name }}, {{ r.score }}/5{% if not r.quote_found %} · quote not found word for word in the resume, please check{% endif %}</footer></blockquote>
+      {% endfor %}
+    {% elif not p.resume_shared %}<p class="dim">Resume not shared yet. It will be scored once it is added.</p>
+    {% elif p.resume_pending %}<p class="dim">Awaiting Claude's assessment.</p>
+    {% else %}<p class="dim">Not assessed{% if p.resume_problem %}: {{ p.resume_problem }}{% endif %}.</p>{% endif %}
+
+    {% if p.flags %}
+    <h4>Flags</h4>
+    <ul class="small-list">{% for f in p.flags %}<li>{{ f }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if p.company_accounts %}
+    <h4>Company accounts (not scored)</h4>
+    <ul class="small-list">{% for ca in p.company_accounts %}<li>{{ ca.platform|capitalize }} <a href="{{ ca.url }}" target="_blank" rel="noopener">@{{ ca.handle }}</a></li>{% endfor %}</ul>
+    {% endif %}
+
+    <h4>Every criterion</h4>
+    <div class="tbl-wrap">
+    <table class="crit">
+      <thead><tr><th>Part</th><th>Criterion</th><th>Measured</th><th>Level</th><th class="r">Points</th></tr></thead>
+      <tbody>
+      {% for r in p.criteria %}
+      <tr title="{{ r.source }}{% if r.note %}: {{ r.note }}{% endif %}"><td>{{ r.part }}</td><td>{{ r.label }}</td><td>{{ r.value }}</td><td>{{ r.level }}</td><td class="r">{{ r.points }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+</div>

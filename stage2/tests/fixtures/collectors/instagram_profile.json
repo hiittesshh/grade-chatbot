@@ -1,0 +1,8 @@
+{"profile": {"username": "fin.creator", "followers": 5000, "biography": "Money tips", "is_business_account": false},
+ "posts": [
+  {"shortcode": "A1", "date_utc": "2026-12-12T08:00:00+00:00", "caption": "Reel on SIP", "likes": 400, "comments": 20,
+   "is_video": true, "typename": "GraphVideo", "product_type": "clips", "video_view_count": 9000},
+  {"shortcode": "A2", "date_utc": "2026-12-05T08:00:00+00:00", "caption": "Chart", "likes": 200, "comments": 10,
+   "is_video": false, "typename": "GraphImage", "product_type": "feed", "video_view_count": null},
+  {"shortcode": "A3", "date_utc": "2026-06-05T08:00:00+00:00", "caption": "Old", "likes": 1, "comments": 0,
+   "is_video": false, "typename": "GraphImage", "product_type": "feed", "video_view_count": null}]}

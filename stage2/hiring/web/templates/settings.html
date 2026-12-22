@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block main %}
+<div class="head">
+  <h1>Settings</h1>
+  <p class="head-meta">How each platform's profiles are read.</p>
+</div>
+{% if msg %}<p class="ok-line">{{ msg }}</p>{% endif %}
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+
+<form class="panel-card settings" method="post" action="/settings">
+  <h2 class="card-h">Reading profiles</h2>
+  <p class="hint">The free readers cost nothing but need spare accounts and go slowly. Apify needs no accounts and is much faster, but it uses paid credit (the free plan includes $5 a month).</p>
+  <table class="methods">
+    {% for r in rows %}
+    <tr>
+      <th scope="row">{{ r.name }}</th>
+      <td>
+        {% if r.choice == 'official_api' %}
+        <span class="fixed">Official API</span>
+        {% else %}
+        <fieldset class="seg">
+          <legend class="sr">How to read {{ r.name }}</legend>
+          <label><input type="radio" name="{{ r.key }}" value="free" {% if r.choice == 'free' %}checked{% endif %}><span>Free</span></label>
+          <label><input type="radio" name="{{ r.key }}" value="apify" {% if r.choice == 'apify' %}checked{% endif %}><span>Apify</span></label>
+        </fieldset>
+        {% endif %}
+      </td>
+      <td class="methods-note" data-free="Free: {{ r.free }}" data-apify="Apify: paid per profile read">{% if r.choice == 'apify' %}Apify: paid per profile read{% elif r.choice == 'free' %}Free: {{ r.free }}{% else %}{{ r.free }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <label class="field field-token"><span>Apify API token {% if have_token %}<i>saved; leave blank to keep it</i>{% else %}<i>needed before choosing Apify</i>{% endif %}</span>
+    <input type="password" name="token" autocomplete="off" placeholder="{{ 'Saved' if have_token else 'apify_api_…' }}"></label>
+  <p class="hint">Find it in Apify under Settings, API and Integrations. It is stored only in secrets.toml on this computer.</p>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
+</form>
+
+<section id="email" class="panel-card settings settings-email">
+<form method="post" action="/settings/email" data-email-form>
+  <h2 class="card-h">Email</h2>
+  <p class="hint">Shortlisted candidates get a congratulations email from this address, through Google Workspace. The README explains how to make the App Password.</p>
+  <div class="fields fields-2">
+    <label class="field"><span>Sender address</span>
+      <input type="email" name="sender_address" value="{{ email.sender_address }}" required autocomplete="off"></label>
+    <label class="field"><span>Sender name</span>
+      <input type="text" name="sender_name" value="{{ email.sender_name }}" required autocomplete="off"></label>
+  </div>
+  <label class="field field-token"><span>App Password <i>{% if have_email_password %}saved; leave blank to keep it{% else %}needed before any email can be sent{% endif %}</i></span>
+    <input type="password" name="app_password" autocomplete="new-password" placeholder="{{ 'Saved' if have_email_password else 'xxxx xxxx xxxx xxxx' }}"></label>
+  <p class="pw-state">Password saved: <b>{{ 'yes' if have_email_password else 'no' }}</b></p>
+  <p class="hint">Stored only in secrets.toml on this computer and never shown again.</p>
+
+  <h3 class="sub-h">Message</h3>
+  <p class="hint">Placeholders: <code>{first_name}</code> (first word of the name), <code>{name}</code>, <code>{role}</code>. Saved in email_template.toml.</p>
+  <label class="field"><span>Subject</span>
+    <input type="text" name="subject" value="{{ email.subject }}" required></label>
+  <label class="field field-body"><span>Body</span>
+    <textarea name="body" rows="12" required>{{ email.body }}</textarea></label>
+
+  <h3 class="sub-h">Signature</h3>
+  <p class="hint">Added under every email, with the Grade Capital logo on the left. Leave a line empty to leave it out.</p>
+  <div class="fields fields-2">
+    <label class="field"><span>Company</span><input type="text" name="sig_company" value="{{ email.sig_company }}"></label>
+    <label class="field"><span>Tagline</span><input type="text" name="sig_tagline" value="{{ email.sig_tagline }}"></label>
+    <label class="field"><span>Name</span><input type="text" name="sig_name" value="{{ email.sig_name }}"></label>
+    <label class="field"><span>Title</span><input type="text" name="sig_title" value="{{ email.sig_title }}"></label>
+    <label class="field"><span>Phone</span><input type="text" name="sig_phone" value="{{ email.sig_phone }}"></label>
+    <label class="field"><span>Website link</span><input type="url" name="sig_website" value="{{ email.sig_website }}" placeholder="https://"></label>
+    <label class="field"><span>LinkedIn link</span><input type="url" name="sig_linkedin" value="{{ email.sig_linkedin }}" placeholder="https://www.linkedin.com/company/..."></label>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Save email settings</button></div>
+
+  <h3 class="sub-h">How the saved email looks</h3>
+  <p class="hint">Subject: <b>{{ email_sample.subject }}</b></p>
+  <iframe class="mail-frame" title="Email preview" sandbox srcdoc="{{ email_sample.html }}"></iframe>
+
+  <h3 class="sub-h">Send a test</h3>
+  <p class="hint">Sends the message as typed above, filled with sample values (a candidate named Priya Sharma), to the address you type. Nothing is saved.</p>
+  <div class="test-row">
+    <label class="field"><span>Send test email to</span>
+      <input type="email" name="test_to" placeholder="you@example.com" autocomplete="off" data-test-to></label>
+    <button class="btn" type="button" data-email-test>Send test email to myself</button>
+  </div>
+  <p class="test-result" data-test-result hidden></p>
+</form>
+</section>
+{% endblock %}

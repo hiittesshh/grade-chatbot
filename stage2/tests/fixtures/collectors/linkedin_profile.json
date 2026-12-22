@@ -1,0 +1,9 @@
+{"profile": {"firstName": "Asha", "lastName": "Rao", "headline": "Fintech marketer", "summary": "ROAS 4x"},
+ "network": {"followersCount": 3200, "connectionsCount": 500},
+ "posts": [
+  {"urn": "urn:li:activity:7270000000000000000",
+   "commentary": {"text": {"text": "Launched our campaign"}},
+   "date": "2026-12-11T09:00:00Z",
+   "socialDetail": {"totalSocialActivityCounts": {"numLikes": 120, "numComments": 12, "numShares": 4}}},
+  {"urn": "urn:li:activity:7000000000000000001", "text": "Old post", "date": "2025-01-01T00:00:00Z",
+   "counts": {"numLikes": 3, "numComments": 0}}]}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Table{% endblock %}
+{% block wrapclass %} wrap-wide{% endblock %}
+{% block main %}
+<div class="head">
+  <h1>Candidates table</h1>
+  <p class="head-meta">{{ rows|length }} candidate{{ '' if rows|length == 1 else 's' }} · click a column to sort</p>
+</div>
+
+{% if not rows %}
+<section class="empty">
+  <h2>No candidates yet</h2>
+  <p>Add the applicants from the Stage 1 form and every number will show up here.</p>
+  <a class="btn btn-primary" href="/add">Add candidates</a>
+</section>
+{% else %}
+<div class="bar">
+  <label class="search"><span class="sr">Search candidates</span>
+    <input type="search" placeholder="Search by name or city" data-table-search autocomplete="off">
+  </label>
+  <a class="link-quiet" href="/table.csv" download>Download as CSV</a>
+</div>
+
+<div class="grid-wrap" data-grid-wrap>
+<table class="grid" data-grid>
+  <thead>
+    <tr>
+    {% for key, label, kind in cols %}
+      <th scope="col" class="{{ 'r' if kind == 'num' else '' }} c-{{ key }}" data-kind="{{ kind }}" aria-sort="none">
+        <button type="button" class="sort" data-sort-col="{{ loop.index0 }}">{{ label }}<span class="arrow" aria-hidden="true"></span></button>
+      </th>
+    {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}
+    <tr data-row data-key="{{ r.key }}" data-search="{{ (r.name.text ~ ' ' ~ (r.location.text if not r.location.missing else ''))|lower }}"{% if not r._eligible %} class="muted"{% endif %}>
+    {% for key, label, kind in cols %}
+      {% set cell = r[key] %}
+      <td class="{{ 'r ' if kind == 'num' else '' }}c-{{ key }}{% if cell.missing %} na{% endif %}" data-sort="{{ '' if cell.sort is none else cell.sort }}"{% if key == 'decision' %} data-decision{% endif %}>
+        {%- if key == 'name' -%}<a class="who" href="/?c={{ r.key|urlq }}" data-open>{{ cell.text }}</a>
+        {%- else -%}{{ cell.text }}{%- endif -%}
+      </td>
+    {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="empty-tab" data-empty-table hidden>No one matches.</p>
+<p class="hint">A dash means the number is not available (not shared, not readable yet, or not scored yet), not zero.</p>
+{% endif %}
+
+<div class="scrim" data-scrim hidden></div>
+<aside class="drawer" data-drawer aria-label="Candidate details" aria-hidden="true" tabindex="-1">
+  <div class="drawer-body" data-drawer-body></div>
+</aside>
+{% endblock %}
+{% block scripts %}<script>Board.init("all"); Grid.init();</script>{% endblock %}

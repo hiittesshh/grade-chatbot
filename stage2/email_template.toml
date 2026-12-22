@@ -1,0 +1,23 @@
+# Congratulations email. Not secret; edit on the Settings page or here.
+# Placeholders: {first_name}, {name}, {role}. The App Password is NOT here (secrets.toml, [email]).
+
+sender_address = "harshita@grade.capital"
+sender_name = "Harshita Raikwar"
+role = "Social Presence Officer"
+subject = "Update on your application for {role}: Grade Capital"
+body = """
+Dear {first_name},
+
+Thank you for applying for the {role} role at Grade Capital. We truly appreciate the time and effort you put into your application.
+
+We're happy to let you know that you've been shortlisted for the next round. Our team will reach out to you shortly with the next steps.
+
+Regards,
+"""
+sig_company = "GRADE CAPITAL"
+sig_tagline = "Crypto With Confidence"
+sig_name = "Harshita Raikwar"
+sig_title = "Human Resource Executive"
+sig_phone = "+91- 8799701923"
+sig_linkedin = "https://www.linkedin.com/company/grade-capital"
+sig_website = "https://grade.capital"

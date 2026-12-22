@@ -1,0 +1,203 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+let engine: typeof import("@/lib/stage4/engine");
+let store: typeof import("@/lib/stage4/store");
+let M: number[]; // maxCandidateTurns per step, read from the script so the tests follow it
+let STEP: Record<string, number>; // step id -> position
+let dir: string;
+
+beforeAll(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "s4-"));
+  process.env.DATA_DIR = dir;
+  process.env.S4_AI_PROVIDER = "fake";
+  engine = await import("@/lib/stage4/engine");
+  store = await import("@/lib/stage4/store");
+  const STEPS = (await import("@/lib/stage4/script")).STEPS;
+  M = STEPS.map((s) => s.maxCandidateTurns);
+  STEP = Object.fromEntries(STEPS.map((s, i) => [s.id, i]));
+});
+afterAll(() => {
+  store.closeStore();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const botRows = (id: string) => store.listMessages(id).filter((m) => m.role === "bot");
+const ok = (bubbles: { text: string; speaker: string }[]) => {
+  const bs = bubbles.map((b) => b.text);
+  expect(bs.length).toBeGreaterThanOrEqual(1);
+  expect(bs.length).toBeLessThanOrEqual(2);
+  for (const b of bs) {
+    expect(b.length).toBeLessThanOrEqual(220);
+    expect(engine.sentences(b).length).toBeLessThanOrEqual(3);
+    expect(b).not.toMatch(/\*\*|^\s*[-*]\s|\n/);
+  }
+};
+
+describe("stage 4 engine", () => {
+  it("creates the welcome automatically, one row per bubble", async () => {
+    const s = await engine.startSession("Asha Rao", "asha@example.com");
+    expect(s.id.length).toBeGreaterThanOrEqual(16);
+    const rows = botRows(s.id);
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect(rows[0].text).toContain("Asha");
+    expect(store.listMessages(s.id).every((m) => m.role === "bot")).toBe(true);
+  });
+
+  it("fixes an over-long reply on retry", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    ok((await engine.takeTurn(s.id, "[[long]] i make reels")).bubbles);
+  });
+
+  it("repairs a reply that stays over-long after the retry", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    const r = await engine.takeTurn(s.id, "[[stubborn]] hello");
+    ok(r.bubbles);
+    expect(r.bubbles[r.bubbles.length - 1].text).toContain("?");
+  });
+
+  it("strips markdown and list markers", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    const r = await engine.takeTurn(s.id, "[[md]] hello");
+    ok(r.bubbles);
+    expect(r.bubbles.map((b) => b.text).join(" ")).toContain("Nice");
+    expect(engine.stripMarkdown("**Hi** there\n- one\n2. two")).toBe("Hi there one two");
+  });
+
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  const stepOf = (id: string) => store.getSession(id)!.stepIndex;
+  async function say(id: string, n: number, text = "ok") {
+    for (let i = 0; i < n; i++) await engine.takeTurn(id, text);
+  }
+
+  it("forces advance at maxCandidateTurns", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    expect(stepOf(s.id)).toBe(STEP.welcome);
+    await say(s.id, M[STEP.welcome]);
+    expect(stepOf(s.id)).toBe(STEP.ai_approach);
+    await say(s.id, M[STEP.ai_approach] - 1);
+    expect(stepOf(s.id)).toBe(STEP.ai_approach);
+    await say(s.id, 1);
+    expect(stepOf(s.id)).toBe(STEP.ai_challenge);
+    expect(store.getSession(s.id)!.turnsInStep).toBe(0);
+  });
+
+  it("honours the model's advance flag on a model-advance step", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await say(s.id, M[STEP.welcome]);
+    await engine.takeTurn(s.id, "[[advance]] early");
+    expect(stepOf(s.id)).toBe(STEP.ai_challenge);
+  });
+
+  it("make_post does not advance without an image, and advances with one", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await say(s.id, M[STEP.welcome] + M[STEP.ai_approach] + M[STEP.ai_challenge]);
+    expect(stepOf(s.id)).toBe(STEP.make_post);
+    await say(s.id, 5, "[[advance]] done!"); // text only: never advances, even when forced or flagged
+    expect(stepOf(s.id)).toBe(STEP.make_post);
+    expect(botRows(s.id).at(-1)!.text).toMatch(/attach|upload/i);
+    await engine.takeTurn(s.id, "here", { bytes: PNG, mime: "image/png" });
+    expect(stepOf(s.id)).toBe(STEP.make_post); // image arrival: bot asks how the visual was made
+    await engine.takeTurn(s.id, "midjourney then canva");
+    expect(stepOf(s.id)).toBe(STEP.finance);
+  });
+
+  it("finance forces advance after 3 turns; objections speak in order", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await say(s.id, M[STEP.welcome] + M[STEP.ai_approach] + M[STEP.ai_challenge]);
+    await engine.takeTurn(s.id, "post", { bytes: PNG, mime: "image/png" });
+    await engine.takeTurn(s.id, "canva");
+    expect(stepOf(s.id)).toBe(STEP.finance);
+    const persona = store.getSession(s.id)!.variants.financePersona === "fd_uncle" ? "uncle" : "rohan";
+    expect(botRows(s.id).slice(-2).map((m) => m.speaker)).toEqual(["assistant", persona]);
+    await say(s.id, 2);
+    expect(stepOf(s.id)).toBe(STEP.finance);
+    expect(botRows(s.id).at(-1)!.speaker).toBe(persona);
+    await say(s.id, 1);
+    expect(stepOf(s.id)).toBe(STEP.objections);
+    const speakers: string[] = [];
+    const mark = botRows(s.id).length;
+    for (let i = 0; i < 3; i++) await engine.takeTurn(s.id, "my take");
+    speakers.push(...botRows(s.id).slice(mark - 1).map((m) => m.speaker));
+    // compliance (entering), then founder, follower, assistant twist
+    expect(speakers[0]).toBe("compliance");
+    expect(speakers.filter((x, i, a) => a.indexOf(x) === i)).toEqual(["compliance", "founder", "follower", "assistant"]);
+    expect(stepOf(s.id)).toBe(STEP.objections);
+    await say(s.id, 1);
+    expect(stepOf(s.id)).toBe(STEP.close);
+    const rows = store.listMessages(s.id);
+    expect(rows.every((m) => m.stepId)).toBe(true);
+  });
+
+  it("close ends the chat and rejects further messages", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await say(s.id, M[STEP.welcome] + M[STEP.ai_approach] + M[STEP.ai_challenge]);
+    await engine.takeTurn(s.id, "post", { bytes: PNG, mime: "image/png" });
+    await say(s.id, 1 + M[STEP.finance] + M[STEP.objections]);
+    expect(stepOf(s.id)).toBe(STEP.close);
+    expect((await engine.takeTurn(s.id, "no questions [[end]]")).ended).toBe(true);
+    expect(store.getSession(s.id)!.ended).toBe(true);
+    await expect(engine.takeTurn(s.id, "hello?")).rejects.toMatchObject({ code: "ended" });
+  });
+
+  it("stores variants once per session, stable across reads", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    const again = store.getSession(s.id)!.variants;
+    expect(again).toEqual(s.variants);
+    expect(["fd_uncle", "fno_nephew"]).toContain(s.variants.financePersona);
+    expect(["A", "B"]).toContain(s.variants.objectionVariant);
+    expect(s.variants.postTopic.length).toBeGreaterThan(10);
+    await say(s.id, 2);
+    expect(store.getSession(s.id)!.variants).toEqual(s.variants);
+  });
+
+  it("ignores a premature end flag", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await say(s.id, 1);
+    expect((await engine.takeTurn(s.id, "[[end]] bye")).ended).toBe(false);
+  });
+
+  it("does not advance state when the AI fails", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    const before = store.listMessages(s.id).length;
+    const r = await engine.takeTurn(s.id, "[[fail]]");
+    expect(r.hiccup).toBe(true);
+    expect(store.listMessages(s.id).length).toBe(before);
+    expect(store.getSession(s.id)!.turnsInStep).toBe(0);
+  });
+
+  it("validates input and locks concurrent submits", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await expect(engine.takeTurn(s.id, "   ")).rejects.toMatchObject({ code: "empty" });
+    await expect(engine.takeTurn(s.id, "x".repeat(1501))).rejects.toMatchObject({ code: "too_long" });
+    await expect(engine.takeTurn("nope", "hi")).rejects.toMatchObject({ code: "not_found" });
+    const [a, b] = await Promise.allSettled([engine.takeTurn(s.id, "one"), engine.takeTurn(s.id, "two")]);
+    expect(a.status).toBe("fulfilled");
+    expect(b.status).toBe("rejected");
+  });
+
+  it("stores speaker and image, and reads the image back", async () => {
+    const images = await import("@/lib/stage4/images");
+    const s = await engine.startSession("Asha", "a@example.com");
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    expect(images.sniffImage(png)).toBe("image/png");
+    expect(images.sniffImage(new Uint8Array(13))).toBeNull();
+    const r = await engine.takeTurn(s.id, "", { bytes: png, mime: "image/png" });
+    expect(r.imageUrl).toContain(s.id);
+    const msgs = store.listMessages(s.id);
+    const mine = msgs.find((m) => m.role === "candidate")!;
+    expect(mine.imagePath).toMatch(/stage4-uploads/);
+    expect(images.loadChatImage(mine.imagePath)?.mime).toBe("image/png");
+    expect(msgs.filter((m) => m.role === "bot").every((m) => m.speaker === "assistant")).toBe(true);
+  });
+
+  it("guard unit: needsFix flags long, 3 bubbles, lists, multiple questions", () => {
+    expect(engine.needsFix(["Short one. What's up?"])).toBe(false);
+    expect(engine.needsFix(["a".repeat(221)])).toBe(true);
+    expect(engine.needsFix(["a", "b", "c"])).toBe(true);
+    expect(engine.needsFix(["- item"])).toBe(true);
+    expect(engine.needsFix(["Why? And how?"])).toBe(true);
+  });
+});

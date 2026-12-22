@@ -66,6 +66,17 @@ export function Transcript({ messages, candidateName }: { messages: Message[]; c
                   >
                     {m.role === "candidate" ? <Linkified text={m.text} /> : m.text}
                   </div>
+                  {m.image && (
+                    <a href={`/api/admin/screenshot/${m.image}`} target="_blank" rel="noopener noreferrer" className="mt-1.5 block" title="Open the screenshot full size">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- served by an HR-only route, not optimisable */}
+                      <img
+                        src={`/api/admin/screenshot/${m.image}`}
+                        alt={`Screenshot shared by ${first}`}
+                        loading="lazy"
+                        className="ml-auto max-h-80 max-w-full rounded-xl border border-line object-contain"
+                      />
+                    </a>
+                  )}
                   <p className="mt-0.5 px-1 text-[11px] text-ink-3">
                     {m.role === "candidate" ? first : "Grade AI"}, {fmtTime(m.createdAt)}
                   </p>

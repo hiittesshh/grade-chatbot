@@ -90,6 +90,29 @@ export function resumeLooksOk(name: string, size: number): boolean {
   return /\.(pdf|docx?)$/i.test(name) && size > 0 && size <= RESUME_MAX_BYTES;
 }
 
+// ---------- Screenshots in the chat ----------
+
+export const SCREENSHOT_MAX_BYTES = 8 * 1024 * 1024;
+export const SCREENSHOT_ACCEPT = "image/png,image/jpeg,image/webp";
+export const SCREENSHOT_ERROR = "Please share a PNG, JPG or WebP image up to 8 MB.";
+/** The candidate's message when they send a screenshot without typing anything. */
+export const SCREENSHOT_TEXT = "(Shared a screenshot)";
+export type ScreenshotKind = "png" | "jpg" | "webp";
+
+/** What the image really is, from its first bytes (not its name), or null if it isn't a PNG, JPG or WebP. */
+export function screenshotKind(head: Uint8Array): ScreenshotKind | null {
+  const starts = (...b: number[]) => b.every((x, i) => head[i] === x);
+  if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "png";
+  if (starts(0xff, 0xd8, 0xff)) return "jpg";
+  if (starts(0x52, 0x49, 0x46, 0x46) && head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50) return "webp"; // RIFF....WEBP
+  return null;
+}
+
+/** True when the interviewer's message asks for a screenshot. While it's open, the chat offers an image upload. */
+export function asksForScreenshot(text: string): boolean {
+  return /\b(screenshots?|screen ?grabs?|screen ?shots?)\b/i.test(text);
+}
+
 // ---------- Links in the chat ----------
 
 /**

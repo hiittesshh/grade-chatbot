@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS messages (
   text TEXT NOT NULL,
   topic TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  image TEXT NOT NULL DEFAULT '',
   UNIQUE (candidate_id, seq)
 );
 
@@ -144,6 +145,8 @@ function migrate(db: DatabaseSync) {
   for (const [name, def] of ADDED_COLUMNS) {
     if (!have.has(name)) db.exec(`ALTER TABLE candidates ADD COLUMN ${name} ${def}`);
   }
+  const msgCols = new Set((db.prepare("PRAGMA table_info(messages)").all() as { name: string }[]).map((r) => r.name));
+  if (!msgCols.has("image")) db.exec("ALTER TABLE messages ADD COLUMN image TEXT NOT NULL DEFAULT ''");
   // Old stage names become their pipeline stage. History keeps the words used at the time.
   const rename = db.prepare("UPDATE candidates SET status = ? WHERE status = ?");
   for (const [from, to] of Object.entries(LEGACY_STATUS)) rename.run(to, from);
@@ -203,9 +206,22 @@ function open(): DatabaseSync {
   return db;
 }
 
-const g = globalThis as unknown as { __gradeDb?: DatabaseSync };
+/**
+ * The connection is kept on globalThis so hot reloads in development reuse it. A reload can bring a new
+ * column, though, so the migrations run again whenever this module's schema differs from the one the
+ * connection was opened with (they only add what's missing).
+ */
+const SCHEMA_KEY = SCHEMA + JSON.stringify(ADDED_COLUMNS) + migrate.toString();
+const g = globalThis as unknown as { __gradeDb?: DatabaseSync; __gradeDbSchema?: string };
 export function db(): DatabaseSync {
-  if (!g.__gradeDb) g.__gradeDb = open();
+  if (!g.__gradeDb) {
+    g.__gradeDb = open();
+    g.__gradeDbSchema = SCHEMA_KEY;
+  } else if (g.__gradeDbSchema !== SCHEMA_KEY) {
+    g.__gradeDb.exec(SCHEMA);
+    migrate(g.__gradeDb);
+    g.__gradeDbSchema = SCHEMA_KEY;
+  }
   return g.__gradeDb;
 }
 
@@ -265,7 +281,8 @@ export type Candidate = {
 };
 
 export type MessageRole = "assistant" | "candidate" | "notice";
-export type Message = { id: string; seq: number; role: MessageRole; text: string; topic: TopicKey; createdAt: string };
+/** `image` is a screenshot's file name inside SCREENSHOT_DIR, or "" when the message has none. */
+export type Message = { id: string; seq: number; role: MessageRole; text: string; topic: TopicKey; createdAt: string; image: string };
 
 export type EvaluationState = "pending" | "done" | "failed";
 export type EvaluationRow<T = unknown> = {
@@ -404,17 +421,29 @@ export function getMessages(candidateId: string): Message[] {
     text: r.text as string,
     topic: r.topic as TopicKey,
     createdAt: r.created_at as string,
+    image: (r.image as string) ?? "",
   }));
 }
 
-export function addMessage(candidateId: string, role: MessageRole, text: string, topic: TopicKey): Message {
+export function addMessage(candidateId: string, role: MessageRole, text: string, topic: TopicKey, image = ""): Message {
   const id = randomUUID();
   const t = now();
   const next = db().prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM messages WHERE candidate_id = ?").get(candidateId) as { n: number };
   db()
-    .prepare("INSERT INTO messages (id, candidate_id, seq, role, text, topic, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(id, candidateId, next.n, role, text, topic, t);
-  return { id, seq: Number(next.n), role, text, topic, createdAt: t };
+    .prepare("INSERT INTO messages (id, candidate_id, seq, role, text, topic, created_at, image) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(id, candidateId, next.n, role, text, topic, t, image);
+  return { id, seq: Number(next.n), role, text, topic, createdAt: t, image };
+}
+
+/** Where chat screenshots live: next to the database, like resumes. */
+export const SCREENSHOT_DIR = path.join(DATA_DIR, "screenshots");
+
+/** Saves a screenshot the candidate shared in the chat and returns its file name inside SCREENSHOT_DIR. */
+export function saveScreenshot(candidateId: string, bytes: Uint8Array, ext: string): string {
+  mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  const file = `${candidateId}-${randomUUID()}.${ext}`;
+  writeFileSync(path.join(SCREENSHOT_DIR, file), bytes);
+  return file;
 }
 
 // ---------- Tab switches ----------

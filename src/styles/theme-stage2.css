@@ -1,0 +1,214 @@
+/*
+ * The Stage 2 hiring dashboard look (the Python app on :8600, hiring/web/static/app.css), applied to the
+ * HR screens (.g2) and the candidate screens ([data-theme="calm"]).
+ * One accent (pine), a stone canvas, white surfaces, hairline borders, 12px cards and 7px controls.
+ * Newsreader is for page titles and big numerals only; everything else is Instrument Sans.
+ *
+ * It re-points the same token names the Tailwind utilities already use, so most screens change with no markup edit.
+ * The classic /s4 chat is outside both scopes and keeps tokens.css untouched.
+ * Rules here are unlayered on purpose: they win over the recipes in globals.css (@layer components).
+ *
+ *   8600 token      -> role here
+ *   --canvas        #F2F3F1 -> --color-linen / --color-canvas / --tone-canvas
+ *   --surface       #FFFFFF -> --color-paper
+ *   --sunk          #F7F8F6 -> --color-paper-2 / --color-sunken
+ *   (tag, tab bg)   #E9ECE8 -> --color-paper-3
+ *   --ink           #17212B -> --color-ink
+ *   --ink-2         #56616B -> --color-ink-2
+ *   --ink-3         #8A939B -> --color-muted (#68727B here: the reference grey is ~3:1 on white, this keeps AA)
+ *   --line          #E3E6E2 -> --color-rule / --color-line
+ *   --line-2        #D3D8D3 -> --color-line-strong
+ *   --pine          #0F5C4C -> --color-accent (also ok, brand, focus)
+ *   --pine-soft     #E4EFEA -> --color-accent-soft (also ok-soft)
+ *   --amber/-soft   #85580A / #F6EDDA -> --color-caution / warn-soft
+ *   --brick/-soft   #9A3A30 / #F5E6E3 -> --color-error / danger-soft
+ *   --r-card 12px, --r-ctl 7px -> --radius-card, --radius-field
+ */
+
+.g2,
+[data-theme="calm"] {
+  --color-paper: #ffffff;
+  --color-paper-2: #f7f8f6;
+  --color-paper-3: #e9ece8;
+  --color-linen: #f2f3f1;
+  --color-ink: #17212b;
+  --color-ink-2: #56616b;
+  --color-muted: #68727b;
+  --color-rule: #e3e6e2;
+  --color-line-strong: #d3d8d3;
+  --color-accent: #0f5c4c;
+  --color-accent-2: #0b4a3d;
+  --color-accent-deep: #0b4a3d;
+  --color-accent-soft: #e4efea;
+  --color-accent-ink: #ffffff;
+  --color-focus: #0f5c4c;
+  --color-error: #9a3a30;
+  --color-caution: #85580a;
+  --color-success: #0f5c4c;
+
+  /* Aliases (globals.css) re-pointed, for utilities and var() users alike. */
+  --color-canvas: #f2f3f1;
+  --color-surface: #ffffff;
+  --color-sunken: #f7f8f6;
+  --color-line: #e3e6e2;
+  --color-ink-3: #68727b;
+  --color-brand: #0f5c4c;
+  --color-brand-hover: #0b4a3d;
+  --color-brand-soft: #e4efea;
+  --color-ok: #0f5c4c;
+  --color-ok-soft: #e4efea;
+  --color-warn: #85580a;
+  --color-warn-soft: #f6edda;
+  --color-danger: #9a3a30;
+  --color-danger-soft: #f5e6e3;
+  --color-sidebar: #ffffff;
+  --color-sidebar-ink: #56616b;
+  --tone-canvas: #f2f3f1;
+  --tone-sunk: #f7f8f6;
+  --tone-line-strong: #d3d8d3;
+  --tone-ok-soft: #e4efea;
+  --tone-warn-soft: #f6edda;
+  --tone-danger-soft: #f5e6e3;
+
+  --serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --sans: var(--font-instrument), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--sans);
+  --font-body: var(--sans);
+  --font-display: var(--sans);
+  --radius-card: 12px;
+  --radius-field: 7px;
+  --shadow-card: none;
+  --tracking-display: -0.005em;
+  --display-weight: 500;
+}
+/* Candidate screens: the question and the headlines are the serif. */
+[data-theme="calm"] { --font-display: var(--serif); }
+
+/* ------------------------------------------------------------------ HR shell */
+.g2 {
+  min-height: 100vh;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: 15px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+.g2 a { text-underline-offset: 2px; }
+.g2 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.g2 ::selection { background: var(--color-accent-soft); color: var(--color-ink); }
+.g2 h1 { max-width: none; font: 500 34px/1.15 var(--serif); letter-spacing: -0.01em; text-wrap: balance; }
+.g2 h2, .g2 h3 { font-family: var(--sans); font-weight: 600; letter-spacing: 0; }
+.g2 small { font-size: 0.78em; }
+
+.g2-top { position: sticky; top: 0; z-index: 30; background: var(--color-paper); border-bottom: 1px solid var(--color-rule); }
+.g2-top-in { max-width: 1240px; margin: 0 auto; padding: 0 32px; height: 60px; display: flex; align-items: center; gap: 44px; }
+.g2-mark { display: flex; flex: none; align-items: baseline; gap: 10px; text-decoration: none; color: var(--color-ink); }
+.g2-mark-name { font: 600 19px/1 var(--serif); letter-spacing: -0.005em; }
+.g2-mark-sub { font-size: 13px; line-height: 1; color: var(--color-muted); padding-left: 10px; border-left: 1px solid var(--color-line-strong); }
+.g2-nav { display: flex; gap: 4px; height: 100%; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.g2-nav::-webkit-scrollbar { display: none; }
+.g2-nav a { display: flex; align-items: center; flex: none; padding: 0 12px; color: var(--color-ink-2); text-decoration: none; font-weight: 500; font-size: 14.5px; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.g2-nav a:hover { color: var(--color-ink); }
+.g2-nav a[aria-current="page"] { color: var(--color-ink); border-bottom-color: var(--color-accent); }
+.g2-nav a:focus-visible { outline-offset: -4px; border-radius: 7px; }
+.g2-user { display: flex; flex: none; align-items: center; gap: 14px; font-size: 14px; color: var(--color-ink-2); }
+.g2-user b { color: var(--color-ink); font-weight: 600; }
+.g2-wrap { max-width: 1240px; margin: 0 auto; padding: 36px 32px 80px; }
+.g2-foot { margin: 40px 0 0; font-size: 13px; color: var(--color-muted); max-width: 70ch; }
+.g2-alert { border-bottom: 1px solid #e2bdb6; background: var(--color-danger-soft); color: var(--color-ink); padding: 12px 32px; font-size: 14px; }
+@media (max-width: 640px) {
+  .g2-top-in { gap: 16px; padding: 0 16px; }
+  .g2-mark-sub { display: none; }
+  .g2-wrap { padding: 24px 16px 60px; }
+  .g2-alert { padding: 12px 16px; }
+  .g2 h1 { font-size: 28px; }
+}
+
+/* ------------------------------------------------------------------ controls (HR and candidate) */
+.g2 .btn, [data-theme="calm"] .btn { min-height: 40px; padding: 0 18px; border-radius: 7px; font: 600 14.5px/1 var(--sans); box-shadow: none; }
+.g2 .btn--sm, [data-theme="calm"] .btn--sm { min-height: 34px; padding: 0 14px; font-size: 14px; }
+.g2 .btn--lg, [data-theme="calm"] .btn--lg { min-height: 46px; padding: 0 22px; font-size: 15px; }
+.g2 .btn--primary, [data-theme="calm"] .btn--primary { background: var(--color-accent); border-color: var(--color-accent); color: #fff; box-shadow: none; }
+.g2 .btn--secondary, [data-theme="calm"] .btn--secondary { background: var(--color-paper); border-color: var(--color-line-strong); color: var(--color-ink); }
+.g2 .btn--quiet, [data-theme="calm"] .btn--quiet { color: var(--color-accent); font-weight: 500; }
+.g2 .btn--danger, [data-theme="calm"] .btn--danger { background: var(--color-paper); border-color: #e2bdb6; color: var(--color-error); }
+@media (hover: hover) {
+  .g2 .btn--primary:hover:not(:disabled), [data-theme="calm"] .btn--primary:hover:not(:disabled) { background: var(--color-accent-2); border-color: var(--color-accent-2); }
+  .g2 .btn--secondary:hover:not(:disabled), [data-theme="calm"] .btn--secondary:hover:not(:disabled) { background: var(--color-paper-2); border-color: #bac1bb; }
+  .g2 .btn--quiet:hover:not(:disabled), [data-theme="calm"] .btn--quiet:hover:not(:disabled) { background: var(--color-paper-2); color: var(--color-accent-2); }
+  .g2 .btn--danger:hover:not(:disabled), [data-theme="calm"] .btn--danger:hover:not(:disabled) { background: var(--color-danger-soft); }
+}
+.g2 .field { min-height: 40px; padding: 0 12px; border: 1px solid var(--color-line-strong); border-radius: 7px; background: var(--color-paper); box-shadow: none; font: 400 14.5px/1.5 var(--sans); }
+.g2 textarea.field { padding: 9px 12px; min-height: 6rem; }
+.g2 .field::placeholder { color: var(--color-muted); opacity: 0.85; }
+.g2 .field:focus, .g2 .field:focus-visible { border-color: var(--color-accent); box-shadow: none; outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.g2 select.field { padding-right: 8px; }
+.g2 .chip { border-radius: 7px; font-weight: 500; }
+.g2 .check { border-radius: 4px; width: 16px; height: 16px; }
+.g2 .link { font-weight: 500; text-decoration-color: transparent; }
+.g2 .link:hover { text-decoration-color: currentColor; }
+.g2 table { font-variant-numeric: lining-nums; }
+.g2 thead th { background: var(--color-paper-2); color: var(--color-ink-2); font-size: 12.5px; font-weight: 600; }
+.g2 code { background: #eceeeb; border-radius: 4px; padding: 1px 5px; }
+
+/* ------------------------------------------------------------------ candidate screens ([data-theme="calm"]) */
+.calm .display { font-weight: 500; letter-spacing: -0.01em; line-height: 1.12; }
+.calm .question { font-weight: 500; letter-spacing: -0.012em; }
+.calm .question[data-long] { letter-spacing: 0; }
+.calm .details__title { max-width: 16ch; font-size: clamp(2.125rem, 1.8rem + 1.6vw, 2.875rem); }
+.calm .endcard__title { letter-spacing: -0.01em; }
+
+/* Fields: the 8600 boxed input. */
+.calm .field { min-height: 42px; padding: 0 12px; border: 1px solid var(--color-line-strong); border-radius: 7px; background: var(--color-paper); font-size: 0.9375rem; }
+.calm .field::placeholder { opacity: 1; }
+@media (hover: hover) { .calm .field:hover:not(:focus):not([aria-invalid="true"]) { border-color: #bac1bb; } }
+.calm .field:focus, .calm .field:focus-visible { border-color: var(--color-accent); box-shadow: none; outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.calm .field[aria-invalid="true"], .calm .field[aria-invalid="true"]:focus { border-color: var(--color-error); }
+.calm .fieldwrap .field { padding-right: 2.25rem; }
+.calm .fieldwrap__ok { right: 10px; }
+.calm .phone { border: 1px solid var(--color-line-strong); border-radius: 7px; background: var(--color-paper); padding-left: 12px; }
+.calm .phone__cc { border-bottom: 0; padding-right: 8px; font-size: 0.9375rem; }
+.calm .phone .field, .calm .phone .field:focus, .calm .phone .field:focus-visible { border: 0; outline: 0; padding-left: 0; background: transparent; }
+.calm .phone:focus-within { border-color: var(--color-accent); outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.calm .phone:focus-within .phone__cc { border-color: transparent; box-shadow: none; }
+.calm .check { width: 16px; height: 16px; border: 1px solid #9aa39c; border-radius: 4px; }
+.calm .check:checked { border-color: var(--color-accent); }
+.calm .check::after { width: 9px; height: 9px; }
+.calm .fld__label { font-size: 0.8125rem; }
+
+/* Resume row, tick rows, notices: 7px radius, 8600 tints. */
+.calm .cv { border-radius: 10px; background: var(--color-paper-2); }
+.calm .cv--picked { background: var(--color-accent-soft); }
+.calm .cv--picked[data-invalid] { background: var(--color-danger-soft); }
+.calm .tickrow { border-radius: 7px; }
+.calm .sheet__error, .calm .notice-row[data-level="error"] { border-radius: 7px; background: var(--color-danger-soft); color: var(--color-error); }
+.calm .composer__paste, .calm .notice-row[data-level="caution"] { border-radius: 7px; background: var(--color-warn-soft); color: var(--color-ink); }
+.calm .notice-row, .calm .composer__links { border-radius: 7px; }
+.calm .notice-row--quiet { border-radius: 0; }
+.calm .resume { border-radius: 7px; padding: 0.5rem 0.6rem 0.5rem 1rem; }
+
+/* Experience: the 8600 segmented tabs. */
+.calm .seg { padding: 3px; border-radius: 9px; background: #e7e9e5; }
+.calm .seg__thumb { top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 3)); border-radius: 7px; box-shadow: 0 1px 2px rgba(23, 33, 43, 0.08); }
+.calm .seg__opt { min-height: 36px; border-radius: 7px; font-size: 0.875rem; }
+.calm .seg__opt[aria-checked="true"] { color: var(--color-ink); font-weight: 500; }
+
+/* Chat: boxed answer, 8600 buttons. */
+.calm .composer__input { padding: 0.65rem 0.85rem; border: 1px solid var(--color-line-strong); border-radius: 7px; background: var(--color-paper); font-size: 1rem; }
+.calm .composer__input:focus { border-color: var(--color-accent); box-shadow: none; outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.calm .composer__send { border-radius: 7px; min-height: 40px; font-weight: 600; font-size: 0.90625rem; }
+.calm .composer__send[data-state="disabled"] { background: var(--color-paper-3); color: var(--color-muted); }
+.calm .composer__attach { border-radius: 7px; min-height: 40px; font-weight: 600; }
+.calm .earlier, .calm .jump { border-radius: 7px; }
+.calm .progress__dot[data-state="here"] { box-shadow: 0 0 0 4px rgb(15 92 76 / 0.16); }
+
+/* The wordmark: serif "Grade Capital" with a muted "| Hiring", as in the 8600 header. */
+.calm .wordmark { gap: 10px; align-items: baseline; }
+.calm .wordmark .gtile { display: none; }
+.calm .wordmark__type { display: block; }
+.calm .wordmark__name { font: 600 19px/1 var(--serif); letter-spacing: -0.005em; }
+.calm .wordmark__suffix { font-size: 13px; line-height: 1; padding-left: 10px; }
+.calm .details-top, .calm .chat-top { border-bottom: 1px solid var(--color-rule); background: var(--color-paper); }
+@media (min-width: 1024px) {
+  .calm .details-top { border-bottom: 0; background: transparent; }
+}

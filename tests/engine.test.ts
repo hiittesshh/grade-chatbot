@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addMessage, createCandidate, getCandidate, getMessages, resetDbForTests, updateProgress } from "@/lib/db";
-import { extractMessage, openPage, recordSwitch, runTurn, toTurns, type ChatEvent } from "@/lib/interview/engine";
+import { addMessage, createCandidate, getCandidate, getMessages, resetDbForTests, SCREENSHOT_DIR, updateProgress } from "@/lib/db";
+import { existsSync, rmSync } from "node:fs";
+import path from "node:path";
+import { extractMessage, linksOpen, openPage, recordSwitch, runTurn, screenshotOpen, SCREENSHOT_NOTE, toTurns, type ChatEvent } from "@/lib/interview/engine";
 import { HURRY_AFTER_MS, MAX_CANDIDATE_MESSAGES, TOPICS } from "@/lib/interview/script";
 import { stateNote } from "@/lib/interview/prompt";
+import { asksForLink, asksForScreenshot, SCREENSHOT_TEXT, screenshotKind } from "@/lib/validation";
 import { fakeClient } from "@/lib/ai/fake";
 import type { AiClient } from "@/lib/ai/types";
 import { checkQuotes, evaluate, scorerPrompt, systemFlags } from "@/lib/evaluation/evaluate";
@@ -113,9 +116,14 @@ describe("interview engine", () => {
     expect(n).toBeLessThanOrEqual(MAX_CANDIDATE_MESSAGES);
   });
 
-  it("allows at most one follow-up per topic, so a full chat stays short", async () => {
-    // Finance alone gets 3: the yes/no check, the uncle message, and one short follow-up.
-    for (const t of TOPICS) expect(t.maxReplies).toBeLessThanOrEqual(t.afterFirstAnswer ? 3 : 2);
+  it("allows up to three probing follow-ups per scored topic, and the chat still ends", async () => {
+    // Finance gets 8: the yes/no check, the uncle message, three follow-ups, the two-step sources question and the YouTube screenshot. Others at most 4.
+    for (const t of TOPICS) expect(t.maxReplies).toBeLessThanOrEqual(t.afterFirstAnswer ? 8 : 4);
+    expect(TOPICS.find((t) => t.key === "finance")!.maxReplies).toBe(8);
+    expect(TOPICS.find((t) => t.key === "ai")!.maxReplies).toBeGreaterThanOrEqual(3);
+    expect(TOPICS.find((t) => t.key === "objection")!.maxReplies).toBeGreaterThanOrEqual(3);
+    // A full chat with every follow-up taken still fits under the message cap.
+    expect(TOPICS.reduce((sum, t) => sum + t.maxReplies, 0)).toBeLessThanOrEqual(MAX_CANDIDATE_MESSAGES);
     // The fake always takes its follow-up: the longest possible chat without off-topic messages.
     await turn(fake, id, null);
     let n = 0;
@@ -144,6 +152,51 @@ describe("interview engine", () => {
     expect(TOPICS[1].followUps.join(" ")).toMatch(/FD is 'totally safe'/);
     expect(TOPICS[2].opener).toMatch(/30-second ad for an investing company, let's say Groww, by tonight/);
     expect(TOPICS[3].opener).toMatch(/property and gold/);
+  });
+});
+
+describe("screenshots in the chat", () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+  it("knows a real image from its first bytes, not its name", () => {
+    expect(screenshotKind(PNG)).toBe("png");
+    expect(screenshotKind(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("jpg");
+    expect(screenshotKind(new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]))).toBe("webp");
+    expect(screenshotKind(new TextEncoder().encode("%PDF-1.4 not an image"))).toBeNull();
+    expect(screenshotKind(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
+  });
+
+  it("opens the upload only while the open question asks for a screenshot", async () => {
+    expect(asksForScreenshot("Could you share a screenshot of your YouTube home feed?")).toBe(true);
+    expect(asksForScreenshot("Where do you get your market news from?")).toBe(false);
+    await turn(fake, id, null);
+    expect(screenshotOpen(getCandidate(id)!)).toBe(false);
+    await turn(scripted("<message>Could you share a screenshot of your YouTube home feed? Tap Add screenshot below.</message>"), id, "Mostly YouTube");
+    const c = getCandidate(id)!;
+    expect(screenshotOpen(c)).toBe(true);
+    // Leaving the tab to take it doesn't count as a switch.
+    expect(linksOpen(c)).toBe(true);
+  });
+
+  it("saves the screenshot with the candidate's message and tells the AI it can't see it", async () => {
+    await turn(fake, id, null);
+    await turn(scripted("<message>Could you share a screenshot of your YouTube home feed?</message>"), id, "yt mostly");
+    const events: ChatEvent[] = [];
+    for await (const ev of runTurn(scripted("<message>Got it, thanks!</message>"), id, SCREENSHOT_TEXT, undefined, { bytes: PNG, ext: "png" })) events.push(ev);
+    const sent = getMessages(id).find((m) => m.text === SCREENSHOT_TEXT)!;
+    expect(sent.role).toBe("candidate");
+    expect(sent.image).toMatch(new RegExp(`^${id}-[0-9a-f-]{36}\\.png$`));
+    const file = path.join(SCREENSHOT_DIR, sent.image);
+    expect(existsSync(file)).toBe(true);
+    rmSync(file, { force: true });
+    expect(toTurns(getMessages(id)).some((t) => t.role === "user" && t.text.includes(SCREENSHOT_NOTE))).toBe(true);
+    expect(events.at(-1)).toMatchObject({ type: "done", screenshotOpen: false });
+  });
+
+  it("asks for a YouTube feed screenshot only when YouTube is one of their sources", () => {
+    const finance = TOPICS.find((t) => t.key === "finance")!;
+    expect(finance.beforeLeaving).toMatch(/If YouTube is one of their sources/);
+    expect(finance.beforeLeaving).toMatch(/screenshot of your YouTube home feed/);
   });
 });
 
@@ -273,11 +326,26 @@ describe("interviewer note and HR flags", () => {
     expect(two).not.toMatch(/\b2\b.*in a row|asidesInRow/);
   });
 
-  it("moves on by default, with a follow-up only as the exception", () => {
+  it("probes a scored topic until the depth is clear, but moves on by default in the warm-up", () => {
     const note = stateNote(base);
-    expect(note).toMatch(/^Default: move to topic 3/m);
-    expect(note).toMatch(/only if/);
+    expect(note).toMatch(/probing follow-up/);
+    expect(note).toMatch(/move to topic 3/);
+    expect(note).not.toMatch(/^Default:/m);
+    expect(stateNote({ ...base, topicIndex: 0 })).toMatch(/^Default: move to topic 2/m);
     expect(stateNote({ ...base, hurry: true })).toMatch(/running long/);
+  });
+
+  it("ends finance with the question about where they post or get their market news", () => {
+    const finance = TOPICS.find((t) => t.key === "finance")!;
+    expect(finance.beforeLeaving).toMatch(/post about money or markets/);
+    expect(finance.beforeLeaving).toMatch(/market news/);
+    // Worded with "link", so pasting is allowed and tab switches don't count while they fetch it.
+    expect(asksForLink("Do you post about money or markets anywhere, like Instagram or LinkedIn? Drop the link!")).toBe(true);
+    // One question per message: the page first, the news sources only if they don't post.
+    const first = finance.beforeLeaving!.match(/First: \\?"([^"\\]*)/)![1];
+    expect((first.match(/\?/g) ?? []).length).toBe(1);
+    expect(stateNote(base)).toMatch(/"before leaving" question/);
+    expect(stateNote({ ...base, topicIndex: 2 })).not.toMatch(/before leaving/);
   });
 
   it("after the finance yes/no check, asks the uncle question on yes and moves on on no", () => {
@@ -286,7 +354,7 @@ describe("interviewer note and HR flags", () => {
     expect(note).toMatch(/If they said no/);
     expect(note).not.toMatch(/^Default:/m);
     // Other topics keep the default even on a first answer.
-    expect(stateNote({ ...base, topicIndex: 2, firstAnswer: true })).toMatch(/^Default: move to topic 4/m);
+    expect(stateNote({ ...base, topicIndex: 2, firstAnswer: true })).toMatch(/probing follow-up[\s\S]*move to topic 4/);
   });
 
   it("offers the aside exception only when a free aside is available", () => {

@@ -9,28 +9,30 @@
 @import "../styles/tokens.css";
 @import "../styles/base.css" layer(base);
 @import "../styles/theme-calm.css";
+@import "../styles/theme-stage2.css";
 
 /*
  * Aliases: names the HR dashboard was written against, mapped onto the same roles
  * so both sides of the product share one system. New code uses the role names.
  */
 @theme inline {
-  --color-canvas: var(--color-paper-2);
+  --color-canvas: var(--tone-canvas, var(--color-paper-2));
   --color-surface: var(--color-paper);
-  --color-sunken: var(--color-paper-2);
+  --color-sunken: var(--tone-sunk, var(--color-paper-2));
   --color-line: var(--color-rule);
-  --color-line-strong: oklch(85.5% 0.007 90);
+  --color-line-strong: var(--tone-line-strong, oklch(85.5% 0.007 90));
   --color-ink-3: var(--color-muted);
   --color-brand: var(--color-accent);
   --color-brand-hover: var(--color-accent-2);
   --color-brand-soft: var(--color-accent-soft);
   --color-brand-ring: color-mix(in oklab, var(--color-accent) 35%, white);
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
   --color-ok: var(--color-success);
-  --color-ok-soft: oklch(96% 0.03 155);
+  --color-ok-soft: var(--tone-ok-soft, oklch(96% 0.03 155));
   --color-warn: var(--color-caution);
-  --color-warn-soft: oklch(96.5% 0.04 80);
+  --color-warn-soft: var(--tone-warn-soft, oklch(96.5% 0.04 80));
   --color-danger: var(--color-error);
-  --color-danger-soft: oklch(96.5% 0.025 27);
+  --color-danger-soft: var(--tone-danger-soft, oklch(96.5% 0.025 27));
   --color-sidebar: var(--color-paper);
   --color-sidebar-ink: var(--color-ink-2);
   --font-sans: var(--font-body);

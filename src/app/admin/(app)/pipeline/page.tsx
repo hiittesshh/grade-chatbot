@@ -47,9 +47,9 @@ export default async function PipelinePage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="flex flex-wrap items-baseline gap-x-[18px] gap-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Pipeline</h1>
-          <p className="mt-0.5 text-sm text-ink-3">
+          <p className="m-0 text-[15px] text-ink-2">
             {started} started the chat, {steps[0].reached} finished it. Drag a card to move it.
           </p>
         </div>

@@ -25,13 +25,12 @@ export function BrandMark({ size = 28 }: { size?: number }) {
   );
 }
 
-/** The wordmark. */
+/** The wordmark: serif "Grade Capital" with a muted suffix, as in the Stage 2 hiring dashboard header. */
 export function Brand({ suffix }: { suffix?: string }) {
   return (
-    <span className="inline-flex items-center gap-2.5">
-      <BrandMark size={24} />
-      <span className="text-[15px] font-semibold tracking-tight text-ink">Grade</span>
-      {suffix && <span className="border-l border-rule pl-2.5 text-sm text-muted">{suffix}</span>}
+    <span className="inline-flex items-baseline gap-2.5">
+      <span className="font-serif text-[19px] font-semibold leading-none tracking-tight text-ink">Grade Capital</span>
+      {suffix && <span className="border-l border-line-strong pl-2.5 text-[13px] leading-none text-muted">{suffix}</span>}
     </span>
   );
 }

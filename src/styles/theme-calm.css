@@ -1,5 +1,5 @@
 /*
- * Spotlight: the candidate screens (details and chat). Scoped under .calm so the HR dashboard keeps tokens.css.
+ * Spotlight: the candidate screens (details and chat). Scoped under .calm so the classic /s4 chat keeps tokens.css.
  * One idea: the question being asked owns the screen, set large in Bricolage Grotesque; everything earlier
  * folds into a quiet transcript above it, and the answer is written on an open line right beneath it.
  * Cool linen page, white sheet, pine-black type, one pine accent. Instrument Sans for everything else.
@@ -7,25 +7,7 @@
  */
 
 [data-theme="calm"] {
-  --color-paper: #ffffff;
-  --color-paper-2: #eef2ef;
-  --color-paper-3: #e1e8e4;
-  --color-linen: #f3f5f1;
-  --color-ink: #102521;
-  --color-ink-2: #3b4e49;
-  --color-muted: #687974;
-  --color-rule: #d8e0dc;
-  --color-line-strong: #b9c6c0;
-  --color-accent: #1f5e4f;
-  --color-accent-2: #174a3e;
-  --color-accent-deep: #0f3a30;
-  --color-accent-soft: #e1ece6;
-  --color-accent-ink: #ffffff;
-  --color-focus: #1f5e4f;
-  --color-error: #b23a2e;
-  --color-caution: #9a6400;
-  --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  /* Palette, fonts and radii come from theme-stage2.css (the Stage 2 hiring dashboard look), shared with the HR screens. */
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
   --top-h: 64px;
 }
@@ -289,6 +271,11 @@
   /* Link window: a quiet pine note that switching tabs and pasting links are fine right now. */
   .calm .composer__links { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.75rem; padding: 0.55rem 0.85rem; border-radius: 12px; background: var(--color-accent-soft); font-size: 0.875rem; color: var(--color-ink); }
   .calm .composer__links svg { flex: none; color: var(--color-accent); }
+  /* Screenshot upload: offered only while the open question asks for one. */
+  .calm .composer__attach { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 42px; padding: 0 1rem; border: 1px solid var(--color-accent); border-radius: 999px; background: transparent; color: var(--color-accent); font: 500 0.9375rem / 1 var(--font-body); cursor: pointer; }
+  .calm .composer__attach:disabled { opacity: 0.5; cursor: default; }
+  .calm .composer__attach:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  @media (hover: hover) { .calm .composer__attach:not(:disabled):hover { background: var(--color-accent-soft); } }
 
   .calm .tips { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 1.75rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--color-muted); }
   .calm .tips > li { display: inline-flex; align-items: center; gap: 0.45rem; }

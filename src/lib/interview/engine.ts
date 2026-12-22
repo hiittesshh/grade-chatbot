@@ -6,6 +6,7 @@ import {
   getCandidate,
   getMessages,
   registerPage,
+  saveScreenshot,
   setStatus,
   updateProgress,
   type Candidate,
@@ -13,7 +14,7 @@ import {
   type Message,
 } from "../db";
 import { applySwitch, type SwitchKind } from "../tab-rule";
-import { asksForLink } from "../validation";
+import { asksForLink, asksForScreenshot, type ScreenshotKind } from "../validation";
 import { INTERVIEWER_SYSTEM, OPENED_MESSAGE, stateNote } from "./prompt";
 import {
   ASIDE_MARKER,
@@ -29,7 +30,7 @@ import {
 
 export type ChatEvent =
   | { type: "delta"; text: string }
-  | { type: "done"; ended: boolean; endedReason: EndedReason | null; topicIndex?: number; linksOpen?: boolean }
+  | { type: "done"; ended: boolean; endedReason: EndedReason | null; topicIndex?: number; linksOpen?: boolean; screenshotOpen?: boolean }
   | { type: "error"; message: string };
 
 /** One reply at a time per chat (this app runs as a single server process). */
@@ -42,15 +43,24 @@ function firstName(c: Candidate): string {
   return c.fullName.trim().split(/\s+/)[0] ?? c.fullName;
 }
 
+/** Added to a candidate's message that carries a screenshot, as the AI sees it. */
+export const SCREENSHOT_NOTE =
+  "[The candidate attached a screenshot. You can't see images: don't describe or comment on what's in it. Thank them briefly; the hiring team will look at it.]";
+
+/** A screenshot sent with the candidate's message, already checked to be a real image. */
+export type ScreenshotUpload = { bytes: Uint8Array; ext: ScreenshotKind };
+
 /** The conversation as the AI sees it: a fixed opener, then assistant and candidate turns. Notices are left out. */
 export function toTurns(messages: Message[]): ChatTurn[] {
   const turns: ChatTurn[] = [{ role: "user", text: OPENED_MESSAGE }];
   for (const m of messages) {
     if (m.role === "notice") continue;
     const role = m.role === "candidate" ? "user" : "assistant";
+    // The interviewer can't see images: it only learns that one arrived.
+    const text = m.image ? `${m.text}\n${SCREENSHOT_NOTE}` : m.text;
     const last = turns[turns.length - 1];
-    if (last.role === role) last.text += `\n\n${m.text}`;
-    else turns.push({ role, text: m.text });
+    if (last.role === role) last.text += `\n\n${text}`;
+    else turns.push({ role, text });
   }
   return turns;
 }
@@ -89,7 +99,13 @@ function endChat(c: Candidate, reason: EndedReason) {
  * Runs one interviewer turn and streams it.
  * - text = the candidate's message, or null to open the chat (or retry after a failed reply).
  */
-export async function* runTurn(client: AiClient, candidateId: string, text: string | null, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
+export async function* runTurn(
+  client: AiClient,
+  candidateId: string,
+  text: string | null,
+  signal?: AbortSignal,
+  screenshot?: ScreenshotUpload,
+): AsyncGenerator<ChatEvent> {
   if (busy.has(candidateId)) throw new ChatBusyError();
   busy.add(candidateId);
   try {
@@ -103,12 +119,14 @@ export async function* runTurn(client: AiClient, candidateId: string, text: stri
 
     if (text !== null) {
       if (!last || last.role !== "assistant") throw new ChatBusyError(); // must wait for the interviewer
-      addMessage(candidateId, "candidate", text, TOPICS[c.topicIndex].key);
+      // Saved only now, once we know the message is accepted.
+      const image = screenshot ? saveScreenshot(candidateId, screenshot.bytes, screenshot.ext) : "";
+      addMessage(candidateId, "candidate", text, TOPICS[c.topicIndex].key, image);
       // Only the 30-message cap counts at once. The topic's reply count waits until the reply, because
       // only then do we know whether this message was a free aside.
       updateProgress(candidateId, { candidateMessages: c.candidateMessages + 1 });
     } else if (last?.role === "assistant") {
-      yield { type: "done", ended: false, endedReason: null, topicIndex: c.topicIndex, linksOpen: linksOpen(c, messages) }; // nothing owed
+      yield { type: "done", ended: false, endedReason: null, topicIndex: c.topicIndex, linksOpen: linksOpen(c, messages), screenshotOpen: screenshotOpen(c, messages) }; // nothing owed
       return;
     }
     if (!c.startedAt) updateProgress(candidateId, { startedAt: new Date().toISOString(), aiProvider: client.name });
@@ -202,21 +220,35 @@ export async function* runTurn(client: AiClient, candidateId: string, text: stri
     } else {
       updateProgress(candidateId, { ...asideFields, repliesInTopic: c.repliesInTopic + 1 });
     }
-    yield { type: "done", ended: false, endedReason: null, topicIndex: nextIndex, linksOpen: linksOpen(getCandidate(candidateId)!) };
+    const after = getCandidate(candidateId)!;
+    yield { type: "done", ended: false, endedReason: null, topicIndex: nextIndex, linksOpen: linksOpen(after), screenshotOpen: screenshotOpen(after) };
   } finally {
     busy.delete(candidateId);
   }
 }
 
+/** The interviewer's message the candidate is answering now, or null if it's the candidate's turn to wait. */
+function openQuestion(messages: Message[]): string | null {
+  const lastSpoken = messages.filter((m) => m.role !== "notice").at(-1);
+  return lastSpoken?.role === "assistant" ? lastSpoken.text : null;
+}
+
 /**
- * True while the open question asks for links or proof of work: the wrap-up, or any interviewer message
- * asking for a link. Then tab switches don't count and links can be pasted, so candidates can fetch them.
+ * True while the open question asks for links, proof of work or a screenshot: the wrap-up, or any interviewer
+ * message asking for one. Then tab switches don't count and links can be pasted, so candidates can fetch them.
  */
 export function linksOpen(c: Candidate, messages = getMessages(c.id)): boolean {
   if (c.endedAt) return false;
   if (TOPICS[c.topicIndex]?.key === "wrapup") return true;
-  const lastSpoken = messages.filter((m) => m.role !== "notice").at(-1);
-  return lastSpoken?.role === "assistant" && asksForLink(lastSpoken.text);
+  const q = openQuestion(messages);
+  return q !== null && (asksForLink(q) || asksForScreenshot(q));
+}
+
+/** True while the open question asks for a screenshot: the chat then offers an image upload. */
+export function screenshotOpen(c: Candidate, messages = getMessages(c.id)): boolean {
+  if (c.endedAt) return false;
+  const q = openQuestion(messages);
+  return q !== null && asksForScreenshot(q);
 }
 
 export type SwitchResult = { count: number; counted: boolean };

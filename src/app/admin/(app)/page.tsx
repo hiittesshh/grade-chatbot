@@ -48,9 +48,9 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="flex flex-wrap items-baseline gap-x-[18px] gap-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Candidates</h1>
-          <p className="mt-0.5 text-sm text-ink-3">
+          <p className="m-0 text-[15px] text-ink-2">
             {filtered ? `${rows.length} of ${all.length}` : all.length} candidate{all.length === 1 ? "" : "s"}
           </p>
         </div>
@@ -65,7 +65,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by stage">
+      <div className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-[9px] bg-[#E7E9E5] p-[3px]" role="group" aria-label="Filter by stage">
         <StripPill active={!status} to={href({ q })} label="All" count={all.length} />
         {STATUSES.filter((s) => (counts.get(s) ?? 0) > 0 || status === s).map((s) => (
           <StripPill key={s} active={status === s} to={href({ status: s, q })} label={s} count={counts.get(s) ?? 0} />
@@ -105,7 +105,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
             <table className="w-full min-w-[800px] text-left text-sm">
               <thead className="border-b border-line text-xs text-ink-3">
                 <tr>
-                  <th scope="col" className="px-5 py-3 font-medium">Candidate</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Candidate</th>
                   <th scope="col" className="px-3 py-3 font-medium">Stage</th>
                   <th scope="col" className="px-3 py-3 font-medium">Score</th>
                   <th scope="col" className="px-3 py-3 font-medium">Flags</th>
@@ -174,12 +174,12 @@ function StripPill({ active, to, label, count }: { active: boolean; to: string; 
       href={to}
       aria-current={active ? "true" : undefined}
       className={cx(
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors",
-        active ? "border-ink bg-ink text-paper" : "border-line-strong bg-surface text-ink-2 hover:border-ink/30 hover:text-ink",
+        "inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-sm font-medium transition-colors",
+        active ? "bg-surface text-ink shadow-[0_1px_2px_rgba(23,33,43,.08)]" : "text-ink-2 hover:text-ink",
       )}
     >
       {label}
-      <span className={cx("tabular-nums", active ? "text-paper/70" : "text-ink-3")}>{count}</span>
+      <span className="tabular-nums text-ink-3">{count}</span>
     </Link>
   );
 }

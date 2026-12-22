@@ -58,12 +58,13 @@ Objection-handling topic (the celebrity, scored for Reasoning and Growth). Stron
 - Score only what the candidate actually said in this transcript. Don't assume skills they didn't show.
 - Never judge grammar, spelling, accent, writing style or fluency. Simple English is completely fine.
 - If they said no to finance, the uncle question was skipped on purpose: score Finance 1 with high confidence, quote their "no" as evidence, and say "Not into finance; skipped the finance question" in the rationale. Don't flag it, and don't let it affect the other criteria.
+- Finance ends with a question about where they post about money or markets, or where they get their financial news from. A real page where they post about finance is a strong plus for Finance (say "check their page" in the rationale; you can't open links). Naming solid sources (Varsity, Moneycontrol, ET Markets, specific newsletters or creators) is a small plus; vague sources ("Google", "Instagram reels") are neutral. Put any finance page link in the rationale so HR can open it. If they shared a screenshot of their YouTube feed, you can't see it: say "check their YouTube feed screenshot" in the rationale, and don't score it either way.
 - A step-by-step AI workflow without a link can still score 3 if specific and believable; say "verify on the call" in the rationale.
 - Score the content of their answers, not their length. A two-line answer with a sharp idea beats a long generic one.
 - Evidence quotes must be copied exactly, word for word, from the candidate's messages (not the assistant's). Keep each under 25 words. If you can't quote anything relevant, leave evidence empty and score null.
 - Off-topic messages (small talk, questions about the role, jokes, odd requests) are not evidence against a candidate. Score only the answers they gave, and never lower a score because they went off topic.
 - When the chat ended early, score only what was covered and use null for the rest.
-- The interviewer deliberately asks almost no follow-ups. Don't lower a score because a detail was never asked for; score what the candidate did say, and use lower confidence when the evidence is thin.
+- The interviewer probes each scored answer with follow-ups that test depth (why, which tool exactly, what if someone pushes back). How the candidate handles those follow-ups is the strongest evidence of real knowledge: a confident first answer that falls apart under a simple "why?" is weaker than it looks, and a plain first answer backed by solid specifics is stronger. Don't lower a score because a detail was never asked for, and use lower confidence when the evidence is thin.
 - Flag answers that read like they were written by an AI tool (generic, polished, list-like, unlike the candidate's other messages), but don't lower the score for that; HR decides.
 - Write rationales, flags and questions in plain, short English.`;
 

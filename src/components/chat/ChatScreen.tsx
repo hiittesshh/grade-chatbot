@@ -12,7 +12,7 @@ import { Composer } from "./Composer";
 import { EndCard, type EndedReason } from "./EndCard";
 import { JumpToLatest } from "./JumpToLatest";
 import { ProgressMeter } from "./ProgressMeter";
-import { isOnlyLinks } from "@/lib/validation";
+import { isOnlyLinks, SCREENSHOT_ERROR, SCREENSHOT_TEXT } from "@/lib/validation";
 
 type ChatState = {
   firstName: string;
@@ -22,6 +22,8 @@ type ChatState = {
   topicCount: number;
   /** The open question asks for a link: tab switches don't count and links can be pasted. */
   linksOpen?: boolean;
+  /** The open question asks for a screenshot: offer an image upload. */
+  screenshotOpen?: boolean;
   messages: Msg[];
 };
 type Progress = { firstName: string; topicIndex: number; topicCount: number };
@@ -42,6 +44,7 @@ export function ChatScreen({ id }: { id: string }) {
   const [input, setInput] = useState("");
   const [pasteNote, setPasteNote] = useState(false);
   const [linksOpen, setLinksOpen] = useState(false);
+  const [screenshotOpen, setScreenshotOpen] = useState(false);
   const [unseen, setUnseen] = useState(false); // a reply arrived while the candidate was reading higher up
   const [progress, setProgress] = useState<Progress>({ firstName: "", topicIndex: 0, topicCount: 0 });
 
@@ -58,6 +61,7 @@ export function ChatScreen({ id }: { id: string }) {
     setEndedReason(s.endedReason);
     setProgress({ firstName: s.firstName, topicIndex: s.topicIndex ?? 0, topicCount: s.topicCount ?? 0 });
     setLinksOpen(Boolean(s.linksOpen) && !s.ended);
+    setScreenshotOpen(Boolean(s.screenshotOpen) && !s.ended);
   }, []);
 
   const refresh = useCallback(async (): Promise<ChatState | null> => {
@@ -68,21 +72,27 @@ export function ChatScreen({ id }: { id: string }) {
     return s;
   }, [id, apply]);
 
-  /** Sends a message (or opens/retries when text is null) and streams the reply in. */
+  /** Sends a message (or opens/retries when text is null) and streams the reply in. `image` is a screenshot to send with it. */
   const turn = useCallback(
-    async (text: string | null) => {
+    async (text: string | null, image?: File) => {
       setError(null);
       setLinksOpen(false); // reopened by the reply if it asks for a link again
+      setScreenshotOpen(false);
       if (text) setMessages((m) => [...m, { id: localId(), role: "candidate", text, createdAt: nowIso() }]);
       setDraft("");
       stick.current = true;
       let reply = "";
       try {
-        const res = await fetch(`/api/interviews/${id}/turn`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(text ? { text } : {}),
-        });
+        let init: RequestInit;
+        if (image) {
+          const form = new FormData();
+          form.append("image", image);
+          if (text && text !== SCREENSHOT_TEXT) form.append("text", text);
+          init = { method: "POST", body: form };
+        } else {
+          init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(text ? { text } : {}) };
+        }
+        const res = await fetch(`/api/interviews/${id}/turn`, init);
         if (!res.ok || !res.body) {
           const data = (await res.json().catch(() => ({}))) as { error?: string };
           setDraft(null);
@@ -102,7 +112,7 @@ export function ChatScreen({ id }: { id: string }) {
           buf = lines.pop() ?? "";
           for (const line of lines) {
             if (!line.trim()) continue;
-            const ev = JSON.parse(line) as { type: string; text?: string; ended?: boolean; endedReason?: EndedReason; message?: string; topicIndex?: number; linksOpen?: boolean };
+            const ev = JSON.parse(line) as { type: string; text?: string; ended?: boolean; endedReason?: EndedReason; message?: string; topicIndex?: number; linksOpen?: boolean; screenshotOpen?: boolean };
             if (ev.type === "delta") {
               reply += ev.text ?? "";
               setDraft(reply);
@@ -111,6 +121,7 @@ export function ChatScreen({ id }: { id: string }) {
               finished = true;
               if (typeof ev.topicIndex === "number") setProgress((p) => ({ ...p, topicIndex: ev.topicIndex! }));
               setLinksOpen(Boolean(ev.linksOpen) && !ev.ended);
+              setScreenshotOpen(Boolean(ev.screenshotOpen) && !ev.ended);
               if (reply) {
                 setMessages((m) => [...m, { id: localId(), role: "assistant", text: reply, createdAt: nowIso() }]);
                 if (!stick.current) setUnseen(true);
@@ -191,6 +202,14 @@ export function ChatScreen({ id }: { id: string }) {
     if (!text || busy || ended) return;
     setInput("");
     void turn(text);
+  }
+
+  /** Sends a screenshot, with anything typed in the box as its caption. */
+  function sendImage(file: File) {
+    if (busy || ended) return;
+    const text = input.trim() || SCREENSHOT_TEXT;
+    setInput("");
+    void turn(text, file);
   }
 
   /** Pasting is off, except links while the open question asks for one. */
@@ -291,7 +310,12 @@ export function ChatScreen({ id }: { id: string }) {
                   <EndCard reason={endedReason} firstName={progress.firstName} />
                 ) : (
                   phase === "ready" && (
-                    <Composer value={input} onChange={setInput} onSend={send} busy={busy} pasteNote={pasteNote} onBlockPaste={blockPaste} inputRef={inputRef} linksOpen={linksOpen && !busy} />
+                    <Composer value={input} onChange={setInput} onSend={send} busy={busy} pasteNote={pasteNote} onBlockPaste={blockPaste} inputRef={inputRef}
+                      linksOpen={linksOpen && !busy}
+                      screenshotOpen={screenshotOpen && !busy}
+                      onSendImage={sendImage}
+                      onBadImage={() => setError(SCREENSHOT_ERROR)}
+                    />
                   )
                 )}
                 {!ended && phase === "ready" && !messages.some((m) => m.role === "candidate") && (

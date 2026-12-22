@@ -1,13 +1,14 @@
 /**
  * Plays a few candidate personas against the interviewer and measures how natural and short the chat is.
  *   node scripts/probe-natural.mjs [baseUrl] [persona,...]
- * Needs a running dev server with the real AI (this makes real AI calls, roughly 8 per persona).
+ * Needs a running dev server with the real AI (this makes real AI calls, roughly 12-18 per persona).
  * Each persona answers by topic: the server reports the topic after every reply, so answers fit
  * whatever the interviewer is asking. Chats are created as probe-natural-*@example.com
  * (remove them with: node scripts/seed-demo.mjs --wipe-demo).
  *
- * Checks (exit code 1 on failure): every chat completes; at most 11 candidate messages;
- * at most one follow-up per topic; the three set questions are asked (and the finance one is skipped
+ * Checks (exit code 1 on failure): every chat completes; at most 20 candidate messages;
+ * at most three follow-ups per topic, and the detailed personas get probed at least twice across the
+ * scored topics; the three set questions are asked (and the finance one is skipped
  * after a "no"); no assistant message over 60 words (75 for the three challenges) or with more than
  * one "?"; none of the banned robotic phrases; the opening doesn't promise a short chat.
  */
@@ -15,7 +16,7 @@ const args = process.argv.slice(2);
 const BASE = (args.find((a) => a.startsWith("http")) || "http://localhost:3000").replace(/\/$/, "");
 const only = args.find((a) => !a.startsWith("http"))?.split(",");
 
-const BANNED = [/that's very interesting/i, /thank you for sharing/i, /appreciate your detailed/i, /dive deeper/i, /could you elaborate/i, /tell me more about that/i, /great answer/i, /excellent/i];
+const BANNED = [/\bI like (that|how)\b/i, /that's very interesting/i, /thank you for sharing/i, /appreciate your detailed/i, /dive deeper/i, /could you elaborate/i, /tell me more about that/i, /great answer/i, /excellent/i];
 
 // Answers per topic: 0 background, 1 finance, 2 AI ad, 3 objection, 4 wrap-up.
 // Each list is [first answer, answer to a follow-up]. Finance is { gate, uncle, more }: the probe answers
@@ -127,7 +128,7 @@ for (const [name, answers] of Object.entries(PERSONAS)) {
   let sent = 0;
   const perTopic = {};
   const finState = {};
-  while (!done?.ended && sent < 20) {
+  while (!done?.ended && sent < 30) {
     const raw = pick(answers[topic] ?? ["ok"], inTopic, reply, finState) ?? "ok";
     // "ASIDE:" marks an off-topic message: it doesn't count as a reply in its topic.
     const isAside = raw.startsWith("ASIDE:");
@@ -144,13 +145,18 @@ for (const [name, answers] of Object.entries(PERSONAS)) {
   }
   // Finance's yes/no check and uncle message are both expected; anything beyond that is a follow-up.
   const expected = (t) => (Number(t) === 1 && finState.uncleDone ? 2 : 1);
+  const saidNo = name === "brief";
   const followUps = Object.entries(perTopic).reduce((s, [t, n]) => s + Math.max(0, n - expected(t)), 0);
   console.log(`  -- ${sent} candidate messages, ${followUps} follow-ups, ${((Date.now() - start) / 1000).toFixed(0)}s of AI time`);
   check(done?.ended && done.endedReason === "completed", "chat completes");
-  check(sent <= 11, `at most 11 candidate messages, off-topic ones included (${sent})`);
-  check(Object.entries(perTopic).every(([t, n]) => n <= expected(t) + 1), "at most one follow-up per topic");
+  check(sent <= 20, `at most 20 candidate messages, off-topic ones included (${sent})`);
+  // Finance gets one more: the question about where they post or get their market news.
+  check(Object.entries(perTopic).every(([t, n]) => n <= expected(t) + (Number(t) === 1 ? 5 : 3)), "at most three follow-ups per topic (plus the sources question in finance)");
+  // Scored topics: finance (1), AI (2), objection (3). The AI topic's link request counts as one follow-up.
+  const probes = [1, 2, 3].reduce((s, t) => s + Math.max(0, (perTopic[t] ?? 0) - expected(t)), 0);
+  if (name === "investor" || name === "analyst") check(probes >= 2, `probes the detailed answers (${probes} follow-ups on the scored topics)`);
   const all = assistant.join("\n");
-  const saidNo = name === "brief";
+  check(saidNo ? !/post about (money|markets|finance)|market news|financial news/i.test(all) : /post about (money|markets|finance)|market news|financial news/i.test(all), saidNo ? "no sources question after a 'no' to finance" : "asks where they post about finance or get their market news");
   check(saidNo ? !/FD is .totally safe/i.test(all) : /FD is .totally safe/i.test(all), saidNo ? "no finance question after a 'no'" : "asks the uncle FD question");
   check(/30-second ad/i.test(all), "asks the 30-second ad question");
   check(/property and gold/i.test(all), "asks the celebrity objection question");
@@ -161,7 +167,7 @@ for (const [name, answers] of Object.entries(PERSONAS)) {
     const challenge = /FD is|30-second ad|property and gold/i.test(a);
     const limit = aboutGrade ? 80 : challenge ? 75 : 60;
     if (words(a) > limit) check(false, `message over ${limit} words (${words(a)}): "${a.slice(0, 60)}…"`);
-    if ((a.match(/\?/g) ?? []).length > 1) check(false, `more than one question: "${a.slice(0, 80)}…"`);
+    if ((a.replace(/"[^"]*"/g, "").match(/\?/g) ?? []).length > 1) check(false, `more than one question: "${a.slice(0, 80)}…"`);
     for (const b of BANNED) if (b.test(a)) check(false, `banned phrase ${b}: "${a.slice(0, 80)}…"`);
     if (/\p{Extended_Pictographic}|:\)|:D/u.test(a)) check(false, `emoji: "${a.slice(0, 80)}…"`);
     if (/\bfun\b/i.test(a)) check(false, `says "fun": "${a.slice(0, 80)}…"`);

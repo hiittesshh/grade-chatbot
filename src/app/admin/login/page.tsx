@@ -10,18 +10,18 @@ export default async function LoginPage() {
   if (await getSession()) redirect("/admin");
   const configured = authConfigured();
   return (
-    <main className="grid min-h-screen place-items-center bg-canvas px-4 py-10">
+    <main className="g2 grid min-h-screen place-items-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-5 flex justify-center">
-          <Brand suffix="HR" />
+          <Brand suffix="Hiring" />
         </div>
-        <Card className="p-6">
-          <h1 className="text-lg font-bold text-ink">Sign in to the hiring dashboard</h1>
+        <Card className="p-7">
+          <h1 className="text-ink" style={{ fontSize: 26 }}>Sign in to the hiring dashboard</h1>
           <p className="mt-1 text-sm text-ink-2">Your name is recorded on every score, note and status change.</p>
           {configured ? (
             <LoginForm />
           ) : (
-            <div role="alert" className="mt-4 rounded-md border border-warn/40 bg-warn-soft p-3 text-sm text-ink">
+            <div role="alert" className="mt-4 rounded-[7px] border border-warn/40 bg-warn-soft p-3 text-sm text-ink">
               <p className="font-bold">Sign-in is not set up yet.</p>
               <p className="mt-1 text-ink-2">
                 Set <code className="font-mono text-[13px]">ADMIN_PASSWORD</code> and{" "}

@@ -19,7 +19,6 @@ import {
   resumeLooksOk,
 } from "@/lib/validation";
 import { saveChatId, savedChatId } from "./storage";
-import { GradeTile } from "./GradeLogo";
 
 type Form = {
   fullName: string;
@@ -288,16 +287,14 @@ const RULE_ICONS = [
   </svg>,
 ];
 
-/** Grade Capital's logo for the candidate screens: the gold G on its dark tile, and the wordmark. */
+/** Grade Capital's wordmark for the candidate screens, as in the Stage 2 hiring dashboard header. */
 export function Wordmark({ suffix }: { suffix?: string }) {
   return (
     <span className="wordmark" role="img" aria-label="Grade Capital">
-      <GradeTile size={34} />
       <span className="wordmark__type" aria-hidden>
-        <span className="wordmark__name">GRADE</span>
-        <span className="wordmark__sub">CAPITAL</span>
+        <span className="wordmark__name">Grade Capital</span>
       </span>
-      {suffix && <span className="wordmark__suffix hidden sm:inline">{suffix}</span>}
+      <span className="wordmark__suffix hidden sm:inline">{suffix ?? "Hiring"}</span>
     </span>
   );
 }

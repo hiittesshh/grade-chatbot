@@ -7,6 +7,7 @@
 </div>
 {% if msg %}<p class="ok-line">{{ msg }}</p>{% endif %}
 {% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% if imported is not none %}<p class="ok-line">Data moved to this server: {{ imported }} candidate{{ '' if imported == 1 else 's' }} and {{ imported_resumes or 0 }} resume{{ '' if imported_resumes == 1 else 's' }}. The old data was kept in a backup folder.</p>{% endif %}
 
 <form class="panel-card settings" method="post" action="{{ P }}/settings">
   <h2 class="card-h">Reading profiles</h2>
@@ -84,6 +85,17 @@
     <button class="btn" type="button" data-email-test>Send test email to myself</button>
   </div>
   <p class="test-result" data-test-result hidden></p>
+</form>
+</section>
+
+<section id="move-data" class="panel-card settings">
+<form method="post" action="{{ P }}/api/import" enctype="multipart/form-data">
+  <h2 class="card-h">Move data to this server</h2>
+  <p class="hint">On the computer that has the data, run <code>python -m hiring bundle --out stage2-data.zip</code>, then choose that file here (up to {{ max_mb }} MB). It brings over the candidates, scores, decisions, resumes and the rubric, email and settings files. Passwords and keys are never included. The data now on this server is moved to a backup folder first.</p>
+  <label class="field"><span>Bundle file (.zip)</span>
+    <input type="file" name="file" accept=".zip,application/zip" required></label>
+  <label class="check"><input type="checkbox" name="confirm" value="yes" required> Replace the Stage 2 data on this server (a backup is kept)</label>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Move data to this server</button></div>
 </form>
 </section>
 {% endblock %}

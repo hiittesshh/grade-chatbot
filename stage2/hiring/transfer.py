@@ -1,0 +1,187 @@
+"""Move Stage 2 data between machines: `python -m hiring bundle` makes a zip, the Settings page imports it.
+
+The zip holds hiring.db (a consistent sqlite snapshot), resumes/*.pdf|.docx, the three tomls and manifest.json
+(created_at, counts, sha256 of every file). Secrets, sessions, assess files, backups and uploads are never included.
+"""
+from __future__ import annotations
+
+import gc
+import hashlib
+import json
+import re
+import shutil
+import sqlite3
+import stat
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+from . import db
+from .config import home, load_config
+
+TOMLS = ("config.toml", "rubric.toml", "email_template.toml")
+RESUME_EXTS = (".pdf", ".docx")
+ALLOWED = re.compile(r"^(hiring\.db|manifest\.json|config\.toml|rubric\.toml|email_template\.toml"
+                     r"|resumes/[^/\\:\x00]+\.(?:pdf|docx))$", re.IGNORECASE)
+MAX_UPLOAD = 300 * 1024 * 1024
+MAX_UNPACKED = 1024 * 1024 * 1024
+
+
+class ImportError_(Exception):
+    """A problem with the uploaded bundle; the message is shown to the user as is."""
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def resumes_dir(config: dict) -> Path:
+    return db.resolve(config.get("general", {}).get("resumes_dir", "resumes"))
+
+
+# ---------------------------------------------------------------- bundle
+def make_bundle(out: str | Path, config: Optional[dict] = None, root: Optional[Path] = None) -> dict:
+    """Write the zip to `out` and return the manifest. Reads only; the database is copied with sqlite's backup API."""
+    config = config or load_config()
+    root = Path(root) if root else home()
+    out = Path(out)
+    src_db = db.resolve(config["general"]["db_path"])
+    if not src_db.is_file():
+        raise FileNotFoundError(f"No database at {src_db}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="bundle-") as tmp:
+        snap = Path(tmp) / "hiring.db"
+        src = sqlite3.connect(f"file:{src_db.as_posix()}?mode=ro", uri=True, timeout=30)
+        dst = sqlite3.connect(snap)
+        try:
+            src.backup(dst)
+            candidates = dst.execute("SELECT count(*) FROM candidates").fetchone()[0]
+        finally:
+            dst.close()
+            src.close()
+        files = {"hiring.db": snap}
+        rdir = resumes_dir(config)
+        resumes = sorted(f for f in rdir.iterdir() if f.is_file() and f.suffix.lower() in RESUME_EXTS) \
+            if rdir.is_dir() else []
+        for f in resumes:
+            files[f"resumes/{f.name}"] = f
+        for name in TOMLS:
+            if (root / name).is_file():
+                files[name] = root / name
+        manifest = {"created_at": datetime.now(timezone.utc).isoformat(), "candidates": candidates,
+                    "resumes": len(resumes), "files": {k: sha256_file(v) for k, v in files.items()}}
+        tmp_out = out.with_name(out.name + ".part")
+        with zipfile.ZipFile(tmp_out, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, path in files.items():
+                z.write(path, name)
+            z.writestr("manifest.json", json.dumps(manifest, indent=1))
+        tmp_out.replace(out)
+    return manifest
+
+
+# ---------------------------------------------------------------- import
+def extract_bundle(zip_file, dest: Path, max_unpacked: int = MAX_UNPACKED) -> dict:
+    """Check every entry, extract into `dest`, verify sha256 against manifest.json. Returns the manifest.
+    Any problem raises ImportError_ and nothing outside `dest` is touched."""
+    try:
+        z = zipfile.ZipFile(zip_file)
+    except zipfile.BadZipFile:
+        raise ImportError_("This file is not a zip made by 'python -m hiring bundle'.")
+    with z:
+        infos = [i for i in z.infolist() if not (i.is_dir() and i.filename == "resumes/")]
+        names = [i.filename for i in infos]
+        if len(set(names)) != len(names):
+            raise ImportError_("The zip lists the same file twice.")
+        for i in infos:
+            n = i.filename
+            if n.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", n) or ".." in n.replace("\\", "/").split("/"):
+                raise ImportError_(f"The zip has an unsafe path ({n!r}); nothing was imported.")
+            if stat.S_ISLNK(i.external_attr >> 16) or i.is_dir() or not ALLOWED.match(n):
+                raise ImportError_(f"The zip has an unexpected file ({n!r}); nothing was imported.")
+        if sum(i.file_size for i in infos) > max_unpacked:
+            raise ImportError_("The zip unpacks to more than the allowed size; nothing was imported.")
+        if "manifest.json" not in names or "hiring.db" not in names:
+            raise ImportError_("The zip is missing hiring.db or manifest.json.")
+        dest.mkdir(parents=True, exist_ok=True)
+        total = 0
+        for i in infos:
+            target = dest / i.filename
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(i) as r, open(target, "wb") as w:
+                while chunk := r.read(1 << 20):
+                    total += len(chunk)
+                    if total > max_unpacked:
+                        raise ImportError_("The zip unpacks to more than the allowed size; nothing was imported.")
+                    w.write(chunk)
+    try:
+        manifest = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+        listed = dict(manifest["files"])
+    except (ValueError, KeyError, TypeError):
+        raise ImportError_("manifest.json is not readable.")
+    want = {n for n in names if n != "manifest.json"}
+    if set(listed) != want:
+        raise ImportError_("manifest.json does not match the files in the zip.")
+    for n in sorted(want):
+        if sha256_file(dest / n) != listed[n]:
+            raise ImportError_(f"{n} does not match its checksum; the zip is damaged or was changed.")
+    return manifest
+
+
+def validate_db(path: Path) -> int:
+    """Return the candidate count, or raise ImportError_."""
+    try:
+        c = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        try:
+            ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+            if ok != "ok":
+                raise ImportError_("hiring.db in the zip is damaged (integrity check failed).")
+            if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='candidates'").fetchone():
+                raise ImportError_("hiring.db in the zip has no candidates table.")
+            return c.execute("SELECT count(*) FROM candidates").fetchone()[0]
+        finally:
+            c.close()
+    except sqlite3.DatabaseError:
+        raise ImportError_("hiring.db in the zip is not a readable database.")
+
+
+def _install(src: Path, dst: Path) -> None:
+    """Move one file or folder into place (tests replace this to simulate a failure midway)."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(src), str(dst))
+
+
+def swap_in(new_root: Path, db_target: Path, resumes_target: Path, toml_targets: dict, backup_dir: Path) -> None:
+    """Back up what is being replaced, then move the new files in. On any failure put everything back."""
+    plan = [(new_root / "hiring.db", db_target)]
+    if (new_root / "resumes").is_dir():
+        plan.append((new_root / "resumes", resumes_target))
+    for name, target in toml_targets.items():
+        if (new_root / name).is_file():
+            plan.append((new_root / name, target))
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    moved_out: list[tuple[Path, Path]] = []      # (original place, place in the backup)
+    gc.collect()                                  # close any connection a finished request left behind
+    try:
+        for i, (_, target) in enumerate(plan):
+            for victim in ([target] + ([target.with_name(target.name + s) for s in ("-wal", "-shm", "-journal")]
+                                       if target == db_target else [])):
+                if victim.exists():
+                    kept = backup_dir / f"{i}-{victim.name}"
+                    shutil.move(str(victim), str(kept))
+                    moved_out.append((victim, kept))
+        for src, target in plan:
+            _install(src, target)
+    except BaseException:
+        for _, p in plan:           # whatever was (partly) placed; the originals are all in the backup
+            shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+        for orig, kept in reversed(moved_out):
+            if orig.exists():
+                shutil.rmtree(orig, ignore_errors=True) if orig.is_dir() else orig.unlink(missing_ok=True)
+            shutil.move(str(kept), str(orig))
+        raise

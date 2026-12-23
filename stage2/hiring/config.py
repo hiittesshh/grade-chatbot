@@ -1,6 +1,7 @@
 """Config (config.toml) and secrets (secrets.toml) loading."""
 from __future__ import annotations
 
+import copy
 import os
 import tomllib
 from pathlib import Path
@@ -66,7 +67,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
 
 def _merge(base: dict, over: dict) -> dict:
-    out = dict(base)
+    out = copy.deepcopy(base)
     for k, v in over.items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = _merge(out[k], v)

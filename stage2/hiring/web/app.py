@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import threading
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
@@ -21,8 +23,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .. import board, db, mailer, pipeline, scoring, settings as S, sheet as sheet_mod
-from ..config import load_config, load_secrets
+from .. import board, db, mailer, pipeline, scoring, settings as S, sheet as sheet_mod, transfer
+from ..config import home as hiring_home, load_config, load_secrets
 from . import forms
 
 HERE = Path(__file__).parent
@@ -48,7 +50,8 @@ class Job:
 def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, config_path: Optional[str] = None,
                rubric_path: Optional[str] = None, config_file: Optional[Path] = None,
                secrets_file: Optional[Path] = None, runner=None, email_template_file: Optional[Path] = None,
-               email_delay: float = 1.0) -> FastAPI:
+               email_delay: float = 1.0, import_max_bytes: int = transfer.MAX_UPLOAD,
+               import_max_unpacked: int = transfer.MAX_UNPACKED) -> FastAPI:
     """db_path / data_dir / rubric_path / config_file / secrets_file let tests point at temporary files.
     runner(cands, config, refresh, use_ai, progress) replaces pipeline.run_candidates (tests).
     email_template_file is the congratulations template; email_delay the pause between emails in seconds."""
@@ -160,6 +163,13 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             return RedirectResponse(src)
         p = Path(src)
         p = db.resolve(p)
+        if src and not p.is_file():
+            # After a move to another machine the stored path (e.g. D:\social-hiring\resumes\x.pdf) is gone:
+            # look for the same file name in this server's resumes folder.
+            name = re.split(r"[\\/]", src)[-1]
+            alt = transfer.resumes_dir(cfg()) / name
+            if name and alt.is_file():
+                p = alt
         if src and p.is_file():
             return FileResponse(p, filename=p.name)
         text = (c or {}).get("resume_text")
@@ -187,6 +197,89 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
                 "parts": [{"label": b["label"], "score": b["points"], "max": b["max"]} for b in card["bars"]],
                 "summary": card["verdict"], "flags": card["warnings"], "decision": card["status"],
                 "emailed_at": sent["sent_at"] if sent else None, "link": f"{P}/?c={quote(card['key'], safe='')}"}
+
+    @app.get("/api/candidates")
+    def candidates(q: str = ""):
+        """Every candidate in board order (same cards as the board and /api/summary), optionally filtered by
+        name or e-mail (?q=, any letter case)."""
+        c = conn()
+        want = q.strip().lower()
+        who = {r["key"]: r for r in c.execute("SELECT key, name, email FROM candidates")}
+        out = []
+        for card in board.board(c, cfg())["cards"]:
+            r = who.get(card["key"])
+            name = ((r["name"] if r else None) or "").strip() or None
+            email = ((r["email"] if r else None) or "").strip() or None
+            if want and want not in (name or "").lower() and want not in (email or "").lower():
+                continue
+            out.append({"key": card["key"], "name": name, "email": email, "rank": card["rank"],
+                        "total": card["total"], "max": 100, "eligible": card["eligible"], "decision": card["status"],
+                        "summary": card["verdict"] or None, "flags": card["warnings"],
+                        "link": f"{P}/?c={quote(card['key'], safe='')}"})
+        return {"candidates": out}
+
+    # ---------------------------------------------------------------- move data to this server
+    import_lock = threading.Lock()
+
+    def import_result(request: Request, ok: bool, status: int, **data):
+        """Browsers get a redirect back to Settings; API callers asking for JSON get JSON."""
+        if "application/json" in request.headers.get("accept", ""):
+            return JSONResponse({"ok": ok, **data}, status)
+        if ok:
+            return RedirectResponse(f"{P}/settings?imported={data['candidates']}&resumes={data['resumes']}"
+                                    "#move-data", 303)
+        return RedirectResponse(f"{P}/settings?error={quote(data['error'])}#move-data", 303)
+
+    # No auth of its own, like the rest of Stage 2: when merged, the Next.js proxy only lets a signed-in HR user in
+    # and Python listens on 127.0.0.1. Standalone (port 8600) it is as open as the other pages.
+    @app.post("/api/import")
+    def import_data(request: Request, file: Optional[UploadFile] = File(None), confirm: str = Form("")):
+        def fail(msg: str, status: int = 400):
+            return import_result(request, False, status, error=msg)
+
+        if not import_lock.acquire(blocking=False):
+            return fail("Another import is already running.", 409)
+        try:
+            if not confirm:
+                return fail("Tick the box to confirm that the Stage 2 data on this server is replaced.")
+            if file is None or not file.filename:
+                return fail("Choose the zip file made by 'python -m hiring bundle'.")
+            try:
+                declared = int(request.headers.get("content-length") or 0)
+            except ValueError:
+                declared = 0
+            file.file.seek(0, 2)
+            size = file.file.tell()
+            file.file.seek(0)
+            if max(size, declared) > import_max_bytes:
+                return fail(f"The file is larger than the {import_max_bytes // (1024 * 1024)} MB limit.", 413)
+            if any(j.state == "running" for j in jobs.values()):
+                return fail("A background run is in progress. Wait for it to finish, then import.", 409)
+            config = cfg()
+            tmp = hiring_home() / f".import-tmp-{uuid.uuid4().hex[:8]}"
+            try:
+                manifest = transfer.extract_bundle(file.file, tmp, import_max_unpacked)
+                n = transfer.validate_db(tmp / "hiring.db")
+                tomls = {"config.toml": config_file or hiring_home() / "config.toml",
+                         "rubric.toml": Path(rubric_path) if rubric_path else hiring_home() / "rubric.toml",
+                         "email_template.toml": email_template_file or hiring_home() / "email_template.toml"}
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                with lock:      # no pipeline run can start while the files are swapped
+                    if any(j.state == "running" for j in jobs.values()):
+                        return fail("A background run is in progress. Wait for it to finish, then import.", 409)
+                    # Every request opens its own sqlite connection (conn() above) and drops it when done, so after
+                    # the swap the next request simply opens the new file; swap_in also runs gc to close strays.
+                    transfer.swap_in(tmp, db.resolve(config["general"]["db_path"]), transfer.resumes_dir(config),
+                                     tomls, hiring_home() / "backups" / f"import-{stamp}")
+            except transfer.ImportError_ as e:
+                return fail(str(e))
+            except Exception as e:  # noqa: BLE001
+                return fail(f"The import failed and the old data was put back: {e}", 500)
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+            return import_result(request, True, 200, candidates=n, resumes=int(manifest.get("resumes") or 0))
+        finally:
+            import_lock.release()
 
     # ---------------------------------------------------------------- add candidates
     @app.get("/add", response_class=HTMLResponse)
@@ -326,7 +419,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
 
     # ---------------------------------------------------------------- settings
     @app.get("/settings", response_class=HTMLResponse)
-    def settings_page(request: Request, msg: str = "", error: str = ""):
+    def settings_page(request: Request, msg: str = "", error: str = "", imported: Optional[int] = None,
+                      resumes: Optional[int] = None):
         c = cfg()
         rows = []
         for p in ("linkedin", "instagram", "x", "youtube"):
@@ -335,6 +429,7 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
                          "free": FREE_TEXT.get(p, ""), "current": c["collectors"].get(p, "")})
         return page(request, "settings.html", "settings", rows=rows,
                     have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error,
+                    imported=imported, imported_resumes=resumes, max_mb=import_max_bytes // (1024 * 1024),
                     email=template(), have_email_password=bool(password()),
                     email_sample=mailer.render(template(), mailer.SAMPLE["name"], logo_src=P + LOGO_URL))
 

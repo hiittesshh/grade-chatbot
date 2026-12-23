@@ -1,4 +1,4 @@
-"""CLI: python -m hiring run|pilot|rescore|pending|ingest|web"""
+"""CLI: python -m hiring run|pilot|rescore|pending|ingest|web|bundle"""
 from __future__ import annotations
 
 import argparse
@@ -21,6 +21,8 @@ def main(argv=None) -> int:
     sub.add_parser("rescore", help="re-apply rubric.toml without scraping")
     sub.add_parser("pending", help="list candidates awaiting AI assessment and their task files")
     sub.add_parser("ingest", help="validate and store answers from assess/done, then re-score")
+    bd = sub.add_parser("bundle", help="zip the database, resumes and settings files to move them to another server")
+    bd.add_argument("--out", required=True, help="the zip file to write")
     w = sub.add_parser("web", help="start the web app (default http://127.0.0.1:8600)")
     w.add_argument("--host", default="127.0.0.1")
     w.add_argument("--port", type=int, default=8600)
@@ -37,6 +39,13 @@ def main(argv=None) -> int:
         return 0
     config = load_config(getattr(args, "config", None))
     secrets = load_secrets()
+    if args.cmd == "bundle":
+        import os
+        from .transfer import make_bundle
+        m = make_bundle(args.out, config)
+        print(f"Bundle {args.out}: {m['candidates']} candidates, {m['resumes']} resumes, "
+              f"{len(m['files'])} files, {os.path.getsize(args.out) / 1e6:.1f} MB")
+        return 0
     if args.cmd == "pilot":
         for o in args.collector:
             k, _, v = o.partition("=")

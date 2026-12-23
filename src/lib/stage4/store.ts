@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { DATA_DIR } from "../db";
 import { pickVariants, type Variants } from "./script";
 
 export type Session = {
@@ -30,7 +31,7 @@ let db: DatabaseSync | null = null;
 let dbPath = "";
 
 function open(): DatabaseSync {
-  const file = path.join(process.env.DATA_DIR ?? "data", "stage4.db");
+  const file = path.join(DATA_DIR, "stage4.db");
   if (db && dbPath === file) return db;
   db?.close();
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -192,4 +193,12 @@ export function closeStore(): void {
   db?.close();
   db = null;
   dbPath = "";
+}
+
+/** Every chat for one email (case-insensitive), newest first. Read-only. */
+export function listSessionsByEmail(email: string): Session[] {
+  const rows = open()
+    .prepare("SELECT * FROM s4_sessions WHERE lower(trim(email)) = ? ORDER BY created_at DESC, rowid DESC")
+    .all(email.trim().toLowerCase()) as SessionRow[];
+  return rows.map(toSession);
 }

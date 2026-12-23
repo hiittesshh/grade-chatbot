@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ChatImage } from "./ai";
+import { DATA_DIR } from "../db";
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" } as const;
 export type ImageMime = keyof typeof EXT;
 
-const dataDir = () => process.env.DATA_DIR ?? "data";
+const dataDir = () => DATA_DIR;
 
 /** Detect the real type from the file's first bytes; the client-declared type is not trusted. */
 export function sniffImage(b: Uint8Array): ImageMime | null {

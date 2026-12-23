@@ -5,6 +5,7 @@ import { S4Error, takeTurn, type TurnResult } from "./engine";
 import { STUDIO_MAX_DRAFTS, STUDIO_MAX_PROMPT, STUDIO_TAG } from "./studio-shared";
 import { addDraft, getDraft, getSession, listDrafts, listMessages, newId, type StudioDraft } from "./store";
 import { STEPS } from "./script";
+import { DATA_DIR } from "../db";
 
 export { STUDIO_MAX_DRAFTS, STUDIO_MAX_PROMPT, STUDIO_TAG };
 
@@ -210,7 +211,7 @@ export async function renderPng(html: string, size: Size): Promise<Buffer> {
 
 // ---------------------------------------------------------------- drafts
 
-const dataDir = () => process.env.DATA_DIR ?? "data";
+const dataDir = () => DATA_DIR;
 const locks = ((globalThis as { __s4StudioLocks?: Set<string> }).__s4StudioLocks ??= new Set<string>());
 
 export const draftUrl = (sessionId: string, draftId: string) => `/api/s4/sessions/${sessionId}/studio?d=${draftId}`;

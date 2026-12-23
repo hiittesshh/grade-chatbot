@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import type { Scorecard } from "./scorecard";
+import { DATA_DIR } from "../db";
 
 /** Scores live in their own SQLite file so they never touch the chat database. History is kept; the latest version wins. */
 
@@ -23,7 +24,7 @@ let db: DatabaseSync | null = null;
 let dbPath = "";
 
 function open(): DatabaseSync {
-  const file = path.join(process.env.DATA_DIR ?? "data", "stage4-scores.db");
+  const file = path.join(DATA_DIR, "stage4-scores.db");
   if (db && dbPath === file) return db;
   db?.close();
   fs.mkdirSync(path.dirname(file), { recursive: true });

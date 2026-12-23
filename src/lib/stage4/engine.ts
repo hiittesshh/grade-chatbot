@@ -196,8 +196,8 @@ async function reply(
 }
 
 /** Create a session and send the automatic welcome. */
-export async function startSession(name: string, email: string): Promise<Session> {
-  const s = createSession(name, email);
+export async function startSession(name: string, email: string, phone: string | null = null): Promise<Session> {
+  const s = createSession(name, email, undefined, phone);
   const plan = STEPS[0].opener(s.variants);
   let r: AiReply;
   try {

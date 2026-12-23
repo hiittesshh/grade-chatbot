@@ -37,6 +37,25 @@ const ok = (bubbles: { text: string; speaker: string }[]) => {
 };
 
 describe("stage 4 engine", () => {
+  it("stores the mobile number when given, and null when not", async () => {
+    const withPhone = await engine.startSession("Asha Rao", "asha@example.com", "9876543210");
+    expect(store.getSession(withPhone.id)?.phone).toBe("9876543210");
+    const without = await engine.startSession("Bo", "bo@example.com");
+    expect(store.getSession(without.id)?.phone).toBeNull();
+  });
+
+  it("the start API accepts a 10-digit mobile and rejects a bad one", async () => {
+    const { POST } = await import("@/app/api/s4/sessions/route");
+    const post = (body: object) =>
+      POST(new Request("http://x/api/s4/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+    const good = await post({ name: "Asha", email: "a@example.com", phone: "9876543210" });
+    expect(good.status).toBe(201);
+    const { id } = (await good.json()) as { id: string };
+    expect(store.getSession(id)?.phone).toBe("9876543210");
+    expect((await post({ name: "Asha", email: "a@example.com", phone: "12345" })).status).toBe(400);
+    expect((await post({ name: "Asha", email: "a@example.com" })).status).toBe(201); // classic /s4 form sends no phone
+  });
+
   it("creates the welcome automatically, one row per bubble", async () => {
     const s = await engine.startSession("Asha Rao", "asha@example.com");
     expect(s.id.length).toBeGreaterThanOrEqual(16);

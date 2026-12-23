@@ -70,7 +70,7 @@ export type DetailDraft = { id: string; n: number; prompt: string; createdAt: st
 export type StepGroup = { stepId: string | null; label: string; messages: DetailMessage[] };
 
 export type Detail = {
-  id: string; name: string; email: string; startedAt: string; endedAt: string | null; lastActivityAt: string; durationMs: number;
+  id: string; name: string; email: string; phone: string | null; startedAt: string; endedAt: string | null; lastActivityAt: string; durationMs: number;
   finished: boolean; stepLabel: string; variants: { label: string; value: string }[];
   groups: StepGroup[];
   post: { kind: PostKind; imageUrl: string | null; submittedDraftN: number | null; drafts: DetailDraft[] };
@@ -122,7 +122,7 @@ export function buildDetail(session: Session, messages: Message[], drafts: Studi
   const last = messages.length ? messages[messages.length - 1].createdAt : session.createdAt;
   const durationMs = Math.max(0, Date.parse(last) - Date.parse(session.createdAt));
   return {
-    id: session.id, name: session.name, email: session.email, startedAt: session.createdAt, endedAt: session.ended ? last : null,
+    id: session.id, name: session.name, email: session.email, phone: session.phone, startedAt: session.createdAt, endedAt: session.ended ? last : null,
     lastActivityAt: last, durationMs, finished: session.ended, stepLabel: stepLabel(currentStepId(session)),
     variants: variantLines(session.variants), groups,
     post: {
@@ -145,7 +145,7 @@ export function getDetail(id: string): Detail | null {
 
 /** Plain text for pasting into notes. */
 export function transcriptText(d: Detail): string {
-  const lines = [`${d.name} <${d.email}>`, `Started ${d.startedAt}${d.endedAt ? `, ended ${d.endedAt}` : " (in progress)"}`];
+  const lines = [`${d.name} <${d.email}>${d.phone ? `, +91 ${d.phone}` : ""}`, `Started ${d.startedAt}${d.endedAt ? `, ended ${d.endedAt}` : " (in progress)"}`];
   for (const v of d.variants) lines.push(`${v.label}: ${v.value}`);
   for (const g of d.groups) {
     lines.push("", `== ${g.label} ==`);

@@ -28,7 +28,7 @@ export default async function Stage4DetailPage({ params }: { params: Promise<{ i
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-ink">{d.name}</h1>
-            <p className="text-sm text-ink-2"><Link href={personHref(d.email)} className="hover:underline">{d.email}</Link></p>
+            <p className="text-sm text-ink-2"><Link href={personHref(d.email)} className="hover:underline">{d.email}</Link>{d.phone && <> · <a href={`tel:+91${d.phone}`} className="hover:underline">+91 {d.phone}</a></>}</p>
           </div>
           <CopyTranscript text={transcriptText(d)} />
         </div>

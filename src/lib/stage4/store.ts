@@ -9,6 +9,8 @@ export type Session = {
   id: string;
   name: string;
   email: string;
+  /** Indian mobile, 10 digits without +91; null for chats started before it was asked. */
+  phone: string | null;
   createdAt: string;
   stepIndex: number;
   turnsInStep: number;
@@ -59,13 +61,14 @@ function open(): DatabaseSync {
   if (!cols.includes("step_id")) db.exec("ALTER TABLE s4_messages ADD COLUMN step_id TEXT");
   const scols = (db.prepare("PRAGMA table_info(s4_sessions)").all() as { name: string }[]).map((c) => c.name);
   if (!scols.includes("variants_json")) db.exec("ALTER TABLE s4_sessions ADD COLUMN variants_json TEXT");
+  if (!scols.includes("phone")) db.exec("ALTER TABLE s4_sessions ADD COLUMN phone TEXT");
   if (!cols.includes("image_path")) db.exec("ALTER TABLE s4_messages ADD COLUMN image_path TEXT");
   return db;
 }
 
-type SessionRow = { id: string; name: string; email: string; created_at: string; step_index: number; turns_in_step: number; ended: number; variants_json: string | null };
+type SessionRow = { id: string; name: string; email: string; phone: string | null; created_at: string; step_index: number; turns_in_step: number; ended: number; variants_json: string | null };
 const toSession = (r: SessionRow): Session => ({
-  id: r.id, name: r.name, email: r.email, createdAt: r.created_at,
+  id: r.id, name: r.name, email: r.email, phone: r.phone ?? null, createdAt: r.created_at,
   stepIndex: r.step_index, turnsInStep: r.turns_in_step, ended: r.ended === 1,
   variants: r.variants_json ? (JSON.parse(r.variants_json) as Variants) : pickVariants(),
 });
@@ -73,11 +76,11 @@ const toSession = (r: SessionRow): Session => ({
 export const newId = () => randomBytes(9).toString("base64url");
 
 /** Variants are drawn once per session and then stay fixed. */
-export function createSession(name: string, email: string, variants: Variants = pickVariants()): Session {
+export function createSession(name: string, email: string, variants: Variants = pickVariants(), phone: string | null = null): Session {
   const id = randomBytes(18).toString("base64url");
   const createdAt = new Date().toISOString();
-  open().prepare("INSERT INTO s4_sessions (id, name, email, created_at, variants_json) VALUES (?,?,?,?,?)").run(id, name, email, createdAt, JSON.stringify(variants));
-  return { id, name, email, createdAt, stepIndex: 0, turnsInStep: 0, ended: false, variants };
+  open().prepare("INSERT INTO s4_sessions (id, name, email, phone, created_at, variants_json) VALUES (?,?,?,?,?,?)").run(id, name, email, phone, createdAt, JSON.stringify(variants));
+  return { id, name, email, phone, createdAt, stepIndex: 0, turnsInStep: 0, ended: false, variants };
 }
 
 export function getSession(id: string): Session | null {

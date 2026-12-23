@@ -101,11 +101,11 @@ def test_embedded_header(files, monkeypatch):
     t = cl.get("/").text
     main = re.findall(r'<nav class="nav" aria-label="Main">(.*?)</nav>', t, re.S)[0]
     hrefs = re.findall(r'href="([^"]+)"', main)
-    assert hrefs == ["/admin", "/s2/", "/s2/shortlisted", "/admin/stage4", "/s2/settings"]
-    assert re.search(r'href="/s2/" aria-current="page">Stage 2', t)
+    assert hrefs == ["/s2/", "/s2/shortlisted", "/admin/stage4", "/s2/settings"]
+    assert re.search(r'href="/s2/" aria-current="page">Candidates', t)
     assert 'class="mark" href="/s2/"' in t and "Grade Capital" in t
     assert '<form method="post" action="/admin/logout">' in t and "Sign out" in t
-    sub = re.findall(r'<nav class="subnav" aria-label="Stage 2">(.*?)</nav>', t, re.S)[0]
+    sub = re.findall(r'<nav class="subnav" aria-label="Candidates">(.*?)</nav>', t, re.S)[0]
     assert re.findall(r'href="([^"]+)"', sub) == ["/s2/", "/s2/table", "/s2/add", "/s2/scoring"]
     assert "subnav" not in cl.get("/settings").text.replace(".subnav", "")      # not on Settings
     assert re.search(r'href="/s2/settings" aria-current="page"', cl.get("/settings").text)

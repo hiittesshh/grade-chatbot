@@ -15,8 +15,7 @@
 {% if embedded %}
     <a class="mark" href="{{ P }}/"><span class="mark-name">Grade Capital</span><span class="mark-sub">Hiring</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="/admin">Candidates</a>
-      <a href="{{ P }}/" {% if nav in ('candidates', 'table', 'add', 'scoring') %}aria-current="page"{% endif %}>Stage 2</a>
+      <a href="{{ P }}/" {% if nav in ('candidates', 'table', 'add', 'scoring') %}aria-current="page"{% endif %}>Candidates</a>
       <a href="{{ P }}/shortlisted" {% if nav == 'shortlisted' %}aria-current="page"{% endif %}>Shortlisted</a>
       <a href="/admin/stage4">Stage 4 chats</a>
       <a href="{{ P }}/settings" {% if nav == 'settings' %}aria-current="page"{% endif %}>Settings</a>
@@ -27,7 +26,7 @@
     </div>
   </div>
   {% if nav in ('candidates', 'table', 'add', 'scoring') %}
-  <nav class="subnav" aria-label="Stage 2">
+  <nav class="subnav" aria-label="Candidates">
     <div class="subnav-in">
       <a href="{{ P }}/" {% if nav == 'candidates' %}aria-current="page"{% endif %}>Board</a>
       <a href="{{ P }}/table" {% if nav == 'table' %}aria-current="page"{% endif %}>Table</a>

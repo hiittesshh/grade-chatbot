@@ -59,7 +59,7 @@ export default async function PipelinePage() {
             {outside.map((o, i) => (
               <span key={o.status}>
                 {i > 0 && ", "}
-                <Link href={`/admin?status=${encodeURIComponent(o.status)}`} className="link">
+                <Link href={`/admin/stage1?status=${encodeURIComponent(o.status)}`} className="link">
                   {o.n} {o.label}
                 </Link>
               </span>

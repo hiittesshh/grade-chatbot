@@ -70,6 +70,7 @@ const score = z.coerce.number().int().min(1).max(4);
 
 function refresh(id: string) {
   revalidatePath(`/admin/candidates/${id}`);
+  revalidatePath("/admin/stage1");
   revalidatePath("/admin");
   revalidatePath("/admin/pipeline");
 }

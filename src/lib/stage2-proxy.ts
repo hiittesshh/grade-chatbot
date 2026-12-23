@@ -9,6 +9,13 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
 
 const PREFIX = "/s2";
 const UPSTREAM_HEADER_TIMEOUT_MS = 60_000;
+/** Zip imports are big uploads that Stage 2 processes before it answers, so POSTs to /api/import get longer. */
+const IMPORT_HEADER_TIMEOUT_MS = 10 * 60_000;
+
+/** How long to wait for the upstream's first headers. */
+export function headerTimeoutMs(method: string, pathname: string): number {
+  return method === "POST" && pathname.replace(/\/+$/, "") === `${PREFIX}/api/import` ? IMPORT_HEADER_TIMEOUT_MS : UPSTREAM_HEADER_TIMEOUT_MS;
+}
 
 export const stage2Url = () => (process.env.STAGE2_URL || "http://127.0.0.1:8600").replace(/\/+$/, "");
 
@@ -77,7 +84,7 @@ export async function proxyToStage2(request: Request): Promise<Response> {
 
   const hasBody = request.method === "POST" && request.body !== null;
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), UPSTREAM_HEADER_TIMEOUT_MS);
+  const timer = setTimeout(() => ctl.abort(), headerTimeoutMs(request.method, url.pathname));
   request.signal?.addEventListener("abort", () => ctl.abort(), { once: true });
 
   let upstream: Response;

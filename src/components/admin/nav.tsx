@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 
 // `plain` links go to the proxied Stage 2 (Python) pages: a normal <a>, no Next prefetch or client routing.
 const ITEMS = [
-  // Pipeline is hidden for now; the page still works at /admin/pipeline.
-  { href: "/admin", label: "Candidates", plain: false, match: (p: string) => p === "/admin" || p.startsWith("/admin/candidates") || p.startsWith("/admin/people") },
+  // Pipeline (/admin/pipeline) and Stage 1 chats (/admin/stage1, /admin/candidates/[id]) are hidden for now; the pages still work.
+  { href: "/admin", label: "Candidates", plain: false, match: (p: string) => p === "/admin" || p.startsWith("/admin/people") },
   { href: "/s2/", label: "Stage 2", plain: true, match: (p: string) => p.startsWith("/s2") && !p.startsWith("/s2/shortlisted") && !p.startsWith("/s2/settings") },
   { href: "/s2/shortlisted", label: "Shortlisted", plain: true, match: (p: string) => p.startsWith("/s2/shortlisted") },
   { href: "/admin/stage4", label: "Stage 4 chats", plain: false, match: (p: string) => p.startsWith("/admin/stage4") },

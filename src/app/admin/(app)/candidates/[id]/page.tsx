@@ -53,11 +53,11 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="space-y-5">
-      <Link href="/admin" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
+      <Link href="/admin/stage1" className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
         <svg aria-hidden width="14" height="14" viewBox="0 0 14 14">
           <path d="M8.5 3 4.5 7l4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        All candidates
+        All Stage 1 chats
       </Link>
 
       <Card className="p-5">

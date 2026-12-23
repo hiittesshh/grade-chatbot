@@ -1,186 +1,239 @@
 import Link from "next/link";
 import { Card } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
-import { getMessages, listCandidates, listEvaluations, listHrScores } from "@/lib/db";
-import type { StoredEvaluation } from "@/lib/evaluation/evaluate";
-import { hasLinks, scoreView } from "@/lib/admin-view";
-import { STATUSES, type Status } from "@/lib/statuses";
-import { BandChip, FlagChip, StatusBadge } from "@/components/admin/bits";
+import { listStage2Candidates, type Stage2Candidate } from "@/lib/stage2-client";
+import { filterStage2, parseChip, STAGE2_CHIPS, stage4Rows, type Stage2Chip } from "@/lib/candidates-list";
+import { ScoreBadge } from "@/components/stage4-score/ScoreCard";
 import { personHref } from "@/lib/people-href";
-import { cx, displayPhone, fmtDate } from "@/components/admin/util";
+import { cx, fmtDateTime } from "@/components/admin/util";
+
+export const metadata = { title: "Candidates · Grade HR" };
+export const dynamic = "force-dynamic";
 
 type SP = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-function href(params: { status?: string; q?: string }) {
+function href(p: { stage: "2" | "4"; q?: string; chip?: string }) {
   const u = new URLSearchParams();
-  if (params.status) u.set("status", params.status);
-  if (params.q) u.set("q", params.q);
+  if (p.stage === "4") u.set("stage", "4");
+  if (p.q) u.set("q", p.q);
+  if (p.chip) u.set("chip", p.chip);
   const s = u.toString();
   return s ? `/admin?${s}` : "/admin";
 }
 
+const DECISION_STYLE = {
+  shortlisted: { label: "Shortlisted", cls: "bg-ok-soft text-ok" },
+  maybe: { label: "Maybe", cls: "bg-warn-soft text-warn" },
+  rejected: { label: "Rejected", cls: "bg-sunken text-ink-2" },
+} as const;
+
 export default async function CandidatesPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requireSession();
   const sp = await searchParams;
-  const statusParam = first(sp.status);
-  const status = (STATUSES as readonly string[]).includes(statusParam) ? (statusParam as Status) : "";
+  const stage = first(sp.stage) === "4" ? "4" : "2";
   const q = first(sp.q).trim().slice(0, 100);
+  const chip = parseChip(first(sp.chip));
 
-  const all = listCandidates(); // newest first
-  const evaluations = listEvaluations<StoredEvaluation>();
-  const hrScores = listHrScores();
-  const counts = new Map<string, number>();
-  for (const c of all) counts.set(c.status, (counts.get(c.status) ?? 0) + 1);
-
-  const needle = q.toLowerCase();
-  const digits = needle.replace(/\D/g, "");
-  const rows = all.filter((c) => {
-    if (status && c.status !== status) return false;
-    if (!needle) return true;
-    return (
-      c.fullName.toLowerCase().includes(needle) ||
-      c.email.toLowerCase().includes(needle) ||
-      (digits.length >= 3 && c.phone.includes(digits))
-    );
-  });
-  const filtered = Boolean(status || q);
+  const tabs = [
+    { key: "2", label: "Stage 2" },
+    { key: "4", label: "Stage 4" },
+  ] as const;
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-baseline gap-x-[18px] gap-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Candidates</h1>
-          <p className="m-0 text-[15px] text-ink-2">
-            {filtered ? `${rows.length} of ${all.length}` : all.length} candidate{all.length === 1 ? "" : "s"}
-          </p>
-        </div>
-        {/* Plain links: the browser downloads the file. Both include every candidate, whatever the filter. */}
-        <div className="flex flex-wrap gap-2">
-          <a href="/api/admin/export/csv" className="btn btn--secondary btn--sm" title="Every candidate with scores, notes and the full chat, for Excel or Sheets">
-            Export CSV
-          </a>
-          <a href="/api/admin/export/backup" className="btn btn--secondary btn--sm" title="The whole database as one file, to keep or restore from">
-            Download full backup
-          </a>
-        </div>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">Candidates</h1>
 
-      <div className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-[9px] bg-[#E7E9E5] p-[3px]" role="group" aria-label="Filter by stage">
-        <StripPill active={!status} to={href({ q })} label="All" count={all.length} />
-        {STATUSES.filter((s) => (counts.get(s) ?? 0) > 0 || status === s).map((s) => (
-          <StripPill key={s} active={status === s} to={href({ status: s, q })} label={s} count={counts.get(s) ?? 0} />
+      <div className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-[9px] bg-[#E7E9E5] p-[3px]" role="group" aria-label="Stage">
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            href={href({ stage: t.key, q })}
+            aria-current={stage === t.key ? "true" : undefined}
+            className={cx(
+              "rounded-[7px] px-4 py-1.5 text-sm font-medium transition-colors",
+              stage === t.key ? "bg-surface text-ink shadow-[0_1px_2px_rgba(23,33,43,.08)]" : "text-ink-2 hover:text-ink",
+            )}
+          >
+            {t.label}
+          </Link>
         ))}
       </div>
 
-      <form method="get" action="/admin" className="flex flex-wrap items-center gap-2">
-        {status && <input type="hidden" name="status" value={status} />}
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder="Search by name, email or phone"
-          aria-label="Search candidates"
-          className="field h-9 min-w-[220px] flex-1 py-0 sm:max-w-sm"
-        />
-        <button type="submit" className="btn btn--primary btn--sm">
-          Search
-        </button>
-        {filtered && (
-          <Link href="/admin" className="btn btn--quiet btn--sm">
-            Clear
-          </Link>
-        )}
-      </form>
+      {stage === "4" ? <Stage4Tab q={q} /> : <Stage2Tab q={q} chip={chip} />}
+    </div>
+  );
+}
 
+function SearchForm({ stage, q, chip }: { stage: "2" | "4"; q: string; chip?: string }) {
+  return (
+    <form method="get" action="/admin" className="flex flex-wrap items-center gap-2">
+      {stage === "4" && <input type="hidden" name="stage" value="4" />}
+      {chip && <input type="hidden" name="chip" value={chip} />}
+      <input type="search" name="q" defaultValue={q} placeholder="Search by name or email" aria-label="Search by name or email" className="field h-9 min-w-[220px] flex-1 py-0 sm:max-w-sm" />
+      <button type="submit" className="btn btn--primary btn--sm">Search</button>
+      {q && <Link href={href({ stage, chip })} className="btn btn--quiet btn--sm">Clear</Link>}
+    </form>
+  );
+}
+
+async function Stage2Tab({ q, chip }: { q: string; chip: Stage2Chip }) {
+  const res = await listStage2Candidates(q);
+  if (!res.ok) {
+    return (
+      <>
+        <SearchForm stage="2" q={q} chip={chip} />
+        <Card className="overflow-hidden">
+          <div className="px-6 py-16 text-center">
+            <p className="text-base font-semibold text-ink">Stage 2 results aren&apos;t available right now</p>
+            <p className="mt-1 text-sm text-ink-2">{res.reason}. Try again in a moment, or open the Stage 2 board directly.</p>
+            {/* Plain link on purpose: /s2 is the proxied Python app. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/s2/" className="btn btn--secondary btn--sm mt-4 inline-flex">Open Stage 2 board</a>
+          </div>
+        </Card>
+      </>
+    );
+  }
+  const all = res.candidates;
+  const rows = filterStage2(all, chip);
+  const counts = (k: Stage2Chip) => filterStage2(all, k).length;
+
+  return (
+    <>
+      <p className="m-0 text-[15px] text-ink-2">
+        {rows.length} candidate{rows.length === 1 ? "" : "s"}
+        {(chip || q) && ` of ${all.length}${q ? " matching the search" : ""}`}
+      </p>
+      <div className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-[9px] bg-[#E7E9E5] p-[3px]" role="group" aria-label="Filter by decision">
+        {STAGE2_CHIPS.map((c) => (
+          <Link
+            key={c.key}
+            href={href({ stage: "2", q, chip: c.key })}
+            aria-current={chip === c.key ? "true" : undefined}
+            className={cx(
+              "rounded-[7px] px-3 py-1.5 text-sm font-medium transition-colors",
+              chip === c.key ? "bg-surface text-ink shadow-[0_1px_2px_rgba(23,33,43,.08)]" : "text-ink-2 hover:text-ink",
+            )}
+          >
+            {c.label} <span className="tabular-nums text-ink-3">{counts(c.key)}</span>
+          </Link>
+        ))}
+      </div>
+      <SearchForm stage="2" q={q} chip={chip} />
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
           <div className="px-6 py-16 text-center">
-            <p className="text-base font-semibold text-ink">{all.length === 0 ? "No candidates yet" : "No candidates match"}</p>
-            <p className="mt-1 text-sm text-ink-2">
-              {all.length === 0 ? "They show up here as soon as they start the chat." : "Try clearing the search or picking another stage."}
-            </p>
+            <p className="text-base font-semibold text-ink">{all.length === 0 && !q ? "No Stage 2 candidates yet" : "No candidates match"}</p>
+            <p className="mt-1 text-sm text-ink-2">{all.length === 0 && !q ? "They show up here once they are added on the Stage 2 board." : "Try clearing the search or the filter."}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] text-left text-sm">
+            <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-line text-xs text-ink-3">
                 <tr>
-                  <th scope="col" className="px-5 py-3 font-semibold">Candidate</th>
-                  <th scope="col" className="px-3 py-3 font-medium">Stage</th>
+                  <th scope="col" className="px-5 py-3 font-medium">Rank</th>
+                  <th scope="col" className="px-3 py-3 font-medium">Candidate</th>
                   <th scope="col" className="px-3 py-3 font-medium">Score</th>
-                  <th scope="col" className="px-3 py-3 font-medium">Flags</th>
-                  <th scope="col" className="px-5 py-3 text-right font-medium">Applied</th>
+                  <th scope="col" className="px-3 py-3 font-medium">Decision</th>
+                  <th scope="col" className="px-3 py-3 font-medium">Summary</th>
+                  <th scope="col" className="px-5 py-3 text-right font-medium"><span className="sr-only">Board</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map((c) => {
-                  const ev = evaluations.get(c.id);
-                  const done = ev?.state === "done" ? ev.result : null;
-                  const hr = hrScores.get(c.id) ?? [];
-                  const view = scoreView(hr, done);
-                  const claims = done ? (done.ai.criteria.ai.score ?? 0) >= 3 && !hasLinks(getMessages(c.id)) : false;
-                  const needsReview = Boolean(done?.needsReview.length);
-                  const pending = c.endedAt && !done && ev?.state !== "failed";
-                  return (
-                    <tr key={c.id} className="relative transition-colors hover:bg-sunken">
-                      <td className="px-5 py-3.5">
-                        <Link href={`/admin/candidates/${c.id}`} className="font-medium text-ink after:absolute after:inset-0 after:content-['']">
-                          {c.fullName}
-                        </Link>
-                        <div className="mt-0.5 text-xs text-ink-3">
-                          {c.experience} years · {displayPhone(c.phone)} · <Link href={personHref(c.email)} className="relative z-10 hover:underline">{c.email}</Link>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <StatusBadge status={c.status} />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3.5">
-                        {view.total === null ? (
-                          <span className="text-ink-3">{pending ? "Drafting…" : "–"}</span>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium tabular-nums text-ink">{view.total.toFixed(2)}</span>
-                            {view.source === "ai" && <span className="text-xs text-ink-3">AI draft</span>}
-                            {view.band && <BandChip band={view.band.band} label={view.band.label} />}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <div className="flex flex-wrap gap-1">
-                          {c.switchCount > 0 && <FlagChip title="Times they left the page (counted)">Tab switches ×{c.switchCount}</FlagChip>}
-                          {c.pasteAttempts > 0 && <FlagChip title="Times they tried to paste">Paste attempts ×{c.pasteAttempts}</FlagChip>}
-                          {c.asideCount > 0 && <FlagChip title="Messages that didn't answer the question (not scored)">Off topic ×{c.asideCount}</FlagChip>}
-                          {c.endedReason === "left_early" && <FlagChip title="The candidate confirmed they wanted to stop">Ended the chat early</FlagChip>}
-                          {claims && <FlagChip title="Claims shipped AI work but shared no link">Claims without link</FlagChip>}
-                          {needsReview && <FlagChip title="An AI quote wasn't found in the chat">Needs review</FlagChip>}
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3.5 text-right text-ink-3">{fmtDate(c.createdAt)}</td>
-                    </tr>
-                  );
-                })}
+                {rows.map((c) => <Stage2Row key={c.key || c.email} c={c} />)}
               </tbody>
             </table>
           </div>
         )}
       </Card>
-    </div>
+    </>
   );
 }
 
-function StripPill({ active, to, label, count }: { active: boolean; to: string; label: string; count: number }) {
+function Stage2Row({ c }: { c: Stage2Candidate }) {
+  const d = c.decision ? DECISION_STYLE[c.decision] : null;
+  const scored = c.eligible && c.total !== null;
+  const target = c.email ? personHref(c.email) : null;
   return (
-    <Link
-      href={to}
-      aria-current={active ? "true" : undefined}
-      className={cx(
-        "inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-sm font-medium transition-colors",
-        active ? "bg-surface text-ink shadow-[0_1px_2px_rgba(23,33,43,.08)]" : "text-ink-2 hover:text-ink",
-      )}
-    >
-      {label}
-      <span className="tabular-nums text-ink-3">{count}</span>
-    </Link>
+    <tr className="relative transition-colors hover:bg-sunken">
+      <td className="whitespace-nowrap px-5 py-3.5 tabular-nums text-ink-2">{scored && c.rank !== null ? c.rank : "–"}</td>
+      <td className="px-3 py-3.5">
+        {target ? (
+          <Link href={target} className="font-medium text-ink after:absolute after:inset-0 after:content-['']">{c.name}</Link>
+        ) : (
+          <span className="font-medium text-ink">{c.name}</span>
+        )}
+        {c.email && <div className="mt-0.5 text-xs text-ink-3">{c.email}</div>}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3.5">
+        {scored ? (
+          <span className="font-medium tabular-nums text-ink">{c.total} <span className="font-normal text-ink-3">/ {c.max}</span></span>
+        ) : (
+          <span className="text-ink-3">Not eligible yet</span>
+        )}
+      </td>
+      <td className="px-3 py-3.5">
+        {d ? <span className={cx("inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium", d.cls)}>{d.label}</span> : <span className="text-xs text-ink-3">No decision</span>}
+      </td>
+      <td className="max-w-[360px] px-3 py-3.5 text-ink-2">
+        <span className="block truncate" title={c.summary}>{c.summary || "–"}</span>
+      </td>
+      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+        {c.link && <a href={c.link} className="relative z-10 text-xs text-ink-2 hover:text-ink hover:underline">Board</a>}
+      </td>
+    </tr>
+  );
+}
+
+function Stage4Tab({ q }: { q: string }) {
+  const { total, rows } = stage4Rows(q);
+  return (
+    <>
+      <p className="m-0 text-[15px] text-ink-2">
+        {q ? `${rows.length} of ${total}` : total} chat{total === 1 ? "" : "s"}
+      </p>
+      <SearchForm stage="4" q={q} />
+      <Card className="overflow-hidden">
+        {rows.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <p className="text-base font-semibold text-ink">{total === 0 ? "No Stage 4 chats yet" : "No chats match"}</p>
+            <p className="mt-1 text-sm text-ink-2">{total === 0 ? "They show up here as soon as a candidate starts." : "Try clearing the search."}</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="border-b border-line text-xs text-ink-3">
+                <tr>
+                  <th scope="col" className="px-5 py-3 font-medium">Candidate</th>
+                  <th scope="col" className="px-3 py-3 font-medium">Started</th>
+                  <th scope="col" className="px-3 py-3 font-medium">Step</th>
+                  <th scope="col" className="px-3 py-3 font-medium">Score</th>
+                  <th scope="col" className="px-5 py-3 text-right font-medium"><span className="sr-only">Chat</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => (
+                  <tr key={r.id} className="relative transition-colors hover:bg-sunken">
+                    <td className="px-5 py-3.5">
+                      <Link href={personHref(r.email)} className="font-medium text-ink after:absolute after:inset-0 after:content-['']">{r.name}</Link>
+                      <div className="mt-0.5 text-xs text-ink-3">{r.email}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3.5 text-ink-2">{fmtDateTime(r.startedAt)}</td>
+                    <td className="px-3 py-3.5 text-ink">{r.finished ? "Finished" : r.stepLabel}</td>
+                    <td className="px-3 py-3.5">
+                      <ScoreBadge overall={r.overall} recommendation={r.recommendation} />
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                      <Link href={`/admin/stage4/${r.id}`} className="relative z-10 text-xs text-ink-2 hover:text-ink hover:underline">Chat</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
   );
 }

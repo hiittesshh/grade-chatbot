@@ -6,6 +6,7 @@ import type { StoredEvaluation } from "@/lib/evaluation/evaluate";
 import { hasLinks, scoreView } from "@/lib/admin-view";
 import { STATUSES, type Status } from "@/lib/statuses";
 import { BandChip, FlagChip, StatusBadge } from "@/components/admin/bits";
+import { personHref } from "@/lib/people-href";
 import { cx, displayPhone, fmtDate } from "@/components/admin/util";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -128,7 +129,7 @@ export default async function CandidatesPage({ searchParams }: { searchParams: P
                           {c.fullName}
                         </Link>
                         <div className="mt-0.5 text-xs text-ink-3">
-                          {c.experience} years · {displayPhone(c.phone)}
+                          {c.experience} years · {displayPhone(c.phone)} · <Link href={personHref(c.email)} className="relative z-10 hover:underline">{c.email}</Link>
                         </div>
                       </td>
                       <td className="px-3 py-3.5">

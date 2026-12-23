@@ -4,6 +4,7 @@ import { Card } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { getDetail, transcriptText } from "@/lib/stage4/admin-view";
 import { CopyTranscript } from "@/components/admin/stage4-copy";
+import { personHref } from "@/lib/people-href";
 import { fmtDateTime, fmtDuration, fmtTime } from "@/components/admin/util";
 import { ScoreCard } from "@/components/stage4-score/ScoreCard";
 import { latestDoneScore, latestScore } from "@/lib/stage4/score-store";
@@ -27,7 +28,7 @@ export default async function Stage4DetailPage({ params }: { params: Promise<{ i
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-ink">{d.name}</h1>
-            <p className="text-sm text-ink-2">{d.email}</p>
+            <p className="text-sm text-ink-2"><Link href={personHref(d.email)} className="hover:underline">{d.email}</Link></p>
           </div>
           <CopyTranscript text={transcriptText(d)} />
         </div>

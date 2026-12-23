@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth";
 import { listRows } from "@/lib/stage4/admin-view";
 import { ScoreBadge } from "@/components/stage4-score/ScoreCard";
 import { latestDoneBySession } from "@/lib/stage4/score-store";
+import { personHref } from "@/lib/people-href";
 import { cx, fmtDateTime, relTime } from "@/components/admin/util";
 
 export const metadata = { title: "Stage 4 chats · Grade HR" };
@@ -96,7 +97,7 @@ export default async function Stage4ListPage({ searchParams }: { searchParams: P
                   <tr key={r.id} className="relative transition-colors hover:bg-sunken">
                     <td className="px-5 py-3.5">
                       <Link href={`/admin/stage4/${r.id}`} className="font-medium text-ink after:absolute after:inset-0 after:content-['']">{r.name}</Link>
-                      <div className="mt-0.5 text-xs text-ink-3">{r.email}</div>
+                      <div className="mt-0.5 text-xs text-ink-3"><Link href={personHref(r.email)} className="relative z-10 hover:underline">{r.email}</Link></div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-ink-2">{fmtDateTime(r.startedAt)}</td>
                     <td className="whitespace-nowrap px-3 py-3.5 text-ink-2" title={fmtDateTime(r.lastActivityAt)}>{relTime(r.lastActivityAt)}</td>

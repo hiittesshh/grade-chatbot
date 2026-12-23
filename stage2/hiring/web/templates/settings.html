@@ -8,7 +8,7 @@
 {% if msg %}<p class="ok-line">{{ msg }}</p>{% endif %}
 {% if error %}<p class="err">{{ error }}</p>{% endif %}
 
-<form class="panel-card settings" method="post" action="/settings">
+<form class="panel-card settings" method="post" action="{{ P }}/settings">
   <h2 class="card-h">Reading profiles</h2>
   <p class="hint">The free readers cost nothing but need spare accounts and go slowly. Apify needs no accounts and is much faster, but it uses paid credit (the free plan includes $5 a month).</p>
   <table class="methods">
@@ -38,7 +38,7 @@
 </form>
 
 <section id="email" class="panel-card settings settings-email">
-<form method="post" action="/settings/email" data-email-form>
+<form method="post" action="{{ P }}/settings/email" data-email-form>
   <h2 class="card-h">Email</h2>
   <p class="hint">Shortlisted candidates get a congratulations email from this address, through Google Workspace. The README explains how to make the App Password.</p>
   <div class="fields fields-2">

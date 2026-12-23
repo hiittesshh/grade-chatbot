@@ -5,6 +5,7 @@ import asyncio
 from datetime import timedelta
 from pathlib import Path
 
+from ..config import data_path
 from ..models import FetchResult, Post, Profile, parse_dt, to_int, utcnow
 from .base import Collector, handle_from_url
 
@@ -40,7 +41,7 @@ class XCollector(Collector):
     async def _run(self, handle: str):
         from twscrape import API
 
-        db = Path("sessions/accounts.db")
+        db = data_path("sessions/accounts.db")
         db.parent.mkdir(parents=True, exist_ok=True)
         api = API(str(db))
         for a in self.secrets.get("x_accounts", []):

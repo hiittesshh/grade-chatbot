@@ -7,6 +7,7 @@ All data, scoring, pipeline, rubric and settings come from the existing hiring m
 """
 from __future__ import annotations
 
+import os
 import re
 import threading
 import uuid
@@ -21,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .. import board, db, mailer, pipeline, scoring, settings as S, sheet as sheet_mod
-from ..config import ROOT, load_config, load_secrets
+from ..config import load_config, load_secrets
 from . import forms
 
 HERE = Path(__file__).parent
@@ -52,11 +53,16 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
     runner(cands, config, refresh, use_ai, progress) replaces pipeline.run_candidates (tests).
     email_template_file is the congratulations template; email_delay the pause between emails in seconds."""
     app = FastAPI(title="Grade Capital hiring", docs_url=None, redoc_url=None)
+    # Behind the Next.js app every URL carries a prefix ("/s2"); the proxy strips it before forwarding, so routes
+    # stay unprefixed and only the URLs we hand out (links, forms, redirects, fetches) get it. "" = standalone.
+    base = os.environ.get("HIRING_BASE_PATH", "").strip().strip("/")
+    P = f"/{base}" if base else ""
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     tpl = Jinja2Templates(directory=HERE / "templates")
     tpl.env.filters["pts"] = lambda x: f"{x:.1f}".rstrip("0").rstrip(".") if x is not None else "–"
     tpl.env.filters["score"] = lambda x: f"{x:.0f}" if x is not None else "–"
     tpl.env.filters["urlq"] = lambda s: quote(str(s), safe="")
+    tpl.env.globals["P"] = P
     jobs: dict[str, Job] = {}
     lock = threading.Lock()
 
@@ -74,8 +80,14 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
     def rubric() -> dict:
         return scoring.load_rubric(rubric_path)
 
+    def reviewer_of(request: Request) -> str:
+        """The signed-in HR person, from the proxy's X-HR-Reviewer header, trusted only from the same machine."""
+        host = request.client.host if request.client else ""
+        return (request.headers.get("x-hr-reviewer") or "").strip() if host in ("127.0.0.1", "::1") else ""
+
     def page(request: Request, name: str, nav: str, **ctx) -> HTMLResponse:
-        return tpl.TemplateResponse(request, name, {"nav": nav, **ctx})
+        return tpl.TemplateResponse(request, name, {"nav": nav, "embedded": bool(P), "reviewer": reviewer_of(request),
+                                                    **ctx})
 
     # ---------------------------------------------------------------- board + panel
     @app.get("/", response_class=HTMLResponse)
@@ -147,13 +159,34 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         if re.match(r"https?://", src):
             return RedirectResponse(src)
         p = Path(src)
-        p = p if p.is_absolute() else ROOT / p
+        p = db.resolve(p)
         if src and p.is_file():
             return FileResponse(p, filename=p.name)
         text = (c or {}).get("resume_text")
         if text:
             return Response(text, media_type="text/plain; charset=utf-8")
         return HTMLResponse("No resume file is available for this candidate.", 404)
+
+    @app.get("/api/summary")
+    def summary(email: str = ""):
+        """Stage 2 numbers for one candidate (matched by e-mail, any letter case), for the combined candidate page.
+        Same functions and numbers as the board card."""
+        want = email.strip().lower()
+        out = {"found": False, "key": None, "name": None, "email": None, "total": None, "max": 100, "parts": [],
+               "summary": None, "flags": [], "decision": None, "emailed_at": None, "link": None}
+        c = conn()
+        row = c.execute("SELECT key FROM candidates WHERE lower(trim(email)) = ? ORDER BY created_at LIMIT 1",
+                        (want,)).fetchone() if want else None
+        card = board.card(c, row["key"], db.all_decisions(c), cfg()["general"]["window_days"]) if row else None
+        if card is None:
+            return out
+        sent = (db.email_states(c).get(card["key"]) or {}).get("sent")
+        cand = db.candidate_row(c, card["key"])
+        return {**out, "found": True, "key": card["key"], "name": card["name"], "email": (cand["email"] or "").strip(),
+                "total": card["total"],
+                "parts": [{"label": b["label"], "score": b["points"], "max": b["max"]} for b in card["bars"]],
+                "summary": card["verdict"], "flags": card["warnings"], "decision": card["status"],
+                "emailed_at": sent["sent_at"] if sent else None, "link": f"{P}/?c={quote(card['key'], safe='')}"}
 
     # ---------------------------------------------------------------- add candidates
     @app.get("/add", response_class=HTMLResponse)
@@ -219,9 +252,9 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             new = forms.from_form(rubric(), form)
             scoring.save_rubric(new, rubric_path)
         except ValueError as e:
-            return RedirectResponse(f"/scoring?error={quote(str(e))}#edit", 303)
+            return RedirectResponse(f"{P}/scoring?error={quote(str(e))}#edit", 303)
         n = len(pipeline.rescore_conn(conn(), cfg(), new))
-        return RedirectResponse(f"/scoring?saved={n}", 303)
+        return RedirectResponse(f"{P}/scoring?saved={n}", 303)
 
     # ---------------------------------------------------------------- congratulations emails
     def template() -> dict:
@@ -241,7 +274,7 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             out["message"] = mailer.NO_PASSWORD
         if p["recipients"]:
             r = mailer.render(template(), p["recipients"][0]["name"])
-            web = mailer.render(template(), p["recipients"][0]["name"], logo_src=LOGO_URL)
+            web = mailer.render(template(), p["recipients"][0]["name"], logo_src=P + LOGO_URL)
             out["example"] = {"to": p["recipients"][0]["email"], "name": p["recipients"][0]["name"],
                               "subject": r.subject, "body": r.text, "html": web.html}
         return out
@@ -288,8 +321,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             if str(form.get("app_password") or "").strip():
                 S.set_email_password(str(form["app_password"]), secrets_file)
         except ValueError as e:
-            return RedirectResponse(f"/settings?error={quote(str(e))}#email", 303)
-        return RedirectResponse(f"/settings?msg={quote('Email settings saved.')}#email", 303)
+            return RedirectResponse(f"{P}/settings?error={quote(str(e))}#email", 303)
+        return RedirectResponse(f"{P}/settings?msg={quote('Email settings saved.')}#email", 303)
 
     # ---------------------------------------------------------------- settings
     @app.get("/settings", response_class=HTMLResponse)
@@ -303,7 +336,7 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         return page(request, "settings.html", "settings", rows=rows,
                     have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error,
                     email=template(), have_email_password=bool(password()),
-                    email_sample=mailer.render(template(), mailer.SAMPLE["name"], logo_src=LOGO_URL))
+                    email_sample=mailer.render(template(), mailer.SAMPLE["name"], logo_src=P + LOGO_URL))
 
     @app.get(LOGO_URL)
     def signature_logo():
@@ -319,10 +352,10 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             S.set_collectors(choices, str(form.get("token") or "") or None, config_path=config_file,
                              secrets_path=secrets_file)
         except ValueError as e:
-            return RedirectResponse(f"/settings?error={quote(str(e))}", 303)
+            return RedirectResponse(f"{P}/settings?error={quote(str(e))}", 303)
         paid = [PLATFORM_NAMES[p] for p, ch in choices.items() if ch == "apify"]
         msg = "Saved. " + (f"Apify reads {' and '.join(paid)}." if paid else "Every platform uses the free readers.")
-        return RedirectResponse(f"/settings?msg={quote(msg)}", 303)
+        return RedirectResponse(f"{P}/settings?msg={quote(msg)}", 303)
 
     return app
 

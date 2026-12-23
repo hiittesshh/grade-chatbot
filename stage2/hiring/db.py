@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-from .config import ROOT
+from .config import home
 from .models import FetchResult
 
 SCHEMA = """
@@ -46,7 +46,7 @@ def now_iso() -> str:
 
 def resolve(path: str | Path) -> Path:
     p = Path(path)
-    return p if p.is_absolute() else ROOT / p
+    return p if p.is_absolute() else home() / p
 
 
 def connect(db_path: str | Path) -> sqlite3.Connection:

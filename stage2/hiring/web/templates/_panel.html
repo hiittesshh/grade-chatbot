@@ -27,7 +27,7 @@
     {% for label, value in p.facts %}
     <div><dt>{{ label }}</dt><dd>{% if value %}{% if label == 'Email' %}<a href="mailto:{{ value }}">{{ value }}</a>{% else %}{{ value }}{% endif %}{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
     {% endfor %}
-    <div><dt>Resume</dt><dd>{% if p.has_resume %}<a href="/resume?key={{ p.key|urlq }}" target="_blank" rel="noopener">Open resume</a>{% elif not p.resume_shared %}<span class="none">Resume not shared yet</span>{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
+    <div><dt>Resume</dt><dd>{% if p.has_resume %}<a href="{{ P }}/resume?key={{ p.key|urlq }}" target="_blank" rel="noopener">Open resume</a>{% elif not p.resume_shared %}<span class="none">Resume not shared yet</span>{% else %}<span class="none">Not given</span>{% endif %}</dd></div>
     <div class="facts-wide"><dt>Profiles</dt><dd>{% for pr in p.profiles %}<a href="{{ pr.url }}" target="_blank" rel="noopener">{{ pr.name }}</a>{% if not loop.last %}<span class="sep"></span>{% endif %}{% else %}<span class="none">None shared</span>{% endfor %}</dd></div>
     {% if p.other_link %}<div class="facts-wide"><dt>Shared link instead of a profile</dt><dd><a href="{{ p.other_link.url }}" target="_blank" rel="noopener">Open {{ p.other_link.site }} link</a> <span class="none">(not a social profile)</span></dd></div>{% endif %}
     {% for m in p.managed %}<div class="facts-wide"><dt>{{ m.name }}</dt><dd>Account they manage: {% if m.url %}<a href="{{ m.url }}" target="_blank" rel="noopener">@{{ m.handle }}</a>{% else %}@{{ m.handle }}{% endif %}{% if m.note %}, {{ m.note }}{% endif %} <span class="none">(counts fully toward the score)</span></dd></div>{% endfor %}

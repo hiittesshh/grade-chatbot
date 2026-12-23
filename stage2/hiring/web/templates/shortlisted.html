@@ -12,18 +12,18 @@
 <section class="empty">
   <h2>No one shortlisted yet</h2>
   <p>On the Candidates page, press <b>Shortlist</b> on the people you want for the next round. They show up here, ready for the congratulations email.</p>
-  <a class="btn btn-primary" href="/">Go to candidates</a>
+  <a class="btn btn-primary" href="{{ P }}/">Go to candidates</a>
 </section>
 {% else %}
 
 {% if not password_ok %}
-<p class="sl-warn">Email is not set up yet. Add the Gmail App Password for harshita@grade.capital in <a href="/settings#email">Settings, Email</a>, then come back here.</p>
+<p class="sl-warn">Email is not set up yet. Add the Gmail App Password for harshita@grade.capital in <a href="{{ P }}/settings#email">Settings, Email</a>, then come back here.</p>
 {% endif %}
 
 <div class="bar">
   <p class="sl-from">Emails are sent from <b>{{ sender }}</b>, one person per email, no CC or BCC.</p>
   <div class="bar-right">
-    <a class="link-quiet" href="/export.csv?status=shortlisted" download>Export shortlist</a>
+    <a class="link-quiet" href="{{ P }}/export.csv?status=shortlisted" download>Export shortlist</a>
     <button class="btn{% if s.pending %} btn-primary{% endif %}" type="button" data-email-all{% if not s.pending %} disabled{% endif %}>
       Send email to all not yet emailed ({{ s.pending }})</button>
   </div>
@@ -40,7 +40,7 @@
   {% for r in s.rows %}
     <tr data-key="{{ r.key }}">
       <td class="r">{{ loop.index }}</td>
-      <td class="sl-name"><a href="/?c={{ r.key|urlencode }}">{{ r.name }}</a></td>
+      <td class="sl-name"><a href="{{ P }}/?c={{ r.key|urlencode }}">{{ r.name }}</a></td>
       <td class="r"><b>{{ r.total|score }}</b></td>
       <td>{% if r.address %}{{ r.address }}{% else %}<span class="na">No email address</span>{% endif %}</td>
       <td>{{ r.phone or '' }}</td>

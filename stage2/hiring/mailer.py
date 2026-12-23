@@ -22,10 +22,9 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from . import db
-from .config import ROOT
+from .config import ROOT, read_path, write_path
 
 SMTP_HOST, SMTP_PORT = "smtp.gmail.com", 587
-TEMPLATE_PATH = ROOT / "email_template.toml"
 PLACEHOLDERS = ("first_name", "name", "role")
 
 DEFAULT_TEMPLATE = {
@@ -60,7 +59,7 @@ _send_lock = threading.Lock()                  # one send run at a time, so two 
 
 # ---------------------------------------------------------------- template file
 def load_template(path: Path | None = None) -> dict:
-    p = path or TEMPLATE_PATH
+    p = path or read_path("email_template.toml")
     data: dict = {}
     if p.exists():
         try:
@@ -116,7 +115,7 @@ def _toml_str(s: str) -> str:
 
 def save_template(tpl: dict, path: Path | None = None) -> dict:
     tpl = validate(tpl)
-    p = path or TEMPLATE_PATH
+    p = path or write_path("email_template.toml")
     lines = ["# Congratulations email. Not secret; edit on the Settings page or here.",
              "# Placeholders: {first_name}, {name}, {role}. The App Password is NOT here (secrets.toml, [email]).", ""]
     for k in ("sender_address", "sender_name", "role", "subject", "body", *SIG_FIELDS):

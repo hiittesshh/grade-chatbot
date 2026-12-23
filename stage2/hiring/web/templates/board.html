@@ -11,13 +11,13 @@
 <section class="empty">
   <h2>No candidates yet</h2>
   <p>Add the applicants from the Stage 1 form. Each one gets a score from their resume, LinkedIn, Instagram and notice period, and appears here best first.</p>
-  <a class="btn btn-primary" href="/add">Add candidates</a>
+  <a class="btn btn-primary" href="{{ P }}/add">Add candidates</a>
 </section>
 {% else %}
 
 {% if b.awaiting or running %}
 <p class="note-line">
-  {% if running %}<a href="/add">Candidates are being added now.</a> {% endif %}
+  {% if running %}<a href="{{ P }}/add">Candidates are being added now.</a> {% endif %}
   {% if b.awaiting %}{{ b.awaiting }} candidate{{ ' is' if b.awaiting == 1 else 's are' }} waiting for Claude's assessment, so {{ 'that score' if b.awaiting == 1 else 'their scores' }} may still go up.{% endif %}
 </p>
 {% endif %}
@@ -33,7 +33,7 @@
       <input type="search" placeholder="Search by name or city" data-search autocomplete="off">
     </label>
     <button class="btn btn-sm{% if b.email_pending %} btn-primary{% endif %}" type="button" data-email-bulk hidden>Email shortlisted (<span data-email-n>{{ b.email_pending }}</span>)</button>
-    <a class="link-quiet" href="/export.csv?status=shortlisted" download>Export shortlist</a>
+    <a class="link-quiet" href="{{ P }}/export.csv?status=shortlisted" download>Export shortlist</a>
   </div>
 </div>
 

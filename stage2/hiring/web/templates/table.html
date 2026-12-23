@@ -11,14 +11,14 @@
 <section class="empty">
   <h2>No candidates yet</h2>
   <p>Add the applicants from the Stage 1 form and every number will show up here.</p>
-  <a class="btn btn-primary" href="/add">Add candidates</a>
+  <a class="btn btn-primary" href="{{ P }}/add">Add candidates</a>
 </section>
 {% else %}
 <div class="bar">
   <label class="search"><span class="sr">Search candidates</span>
     <input type="search" placeholder="Search by name or city" data-table-search autocomplete="off">
   </label>
-  <a class="link-quiet" href="/table.csv" download>Download as CSV</a>
+  <a class="link-quiet" href="{{ P }}/table.csv" download>Download as CSV</a>
 </div>
 
 <div class="grid-wrap" data-grid-wrap>
@@ -38,7 +38,7 @@
     {% for key, label, kind in cols %}
       {% set cell = r[key] %}
       <td class="{{ 'r ' if kind == 'num' else '' }}c-{{ key }}{% if cell.missing %} na{% endif %}" data-sort="{{ '' if cell.sort is none else cell.sort }}"{% if key == 'decision' %} data-decision{% endif %}>
-        {%- if key == 'name' -%}<a class="who" href="/?c={{ r.key|urlq }}" data-open>{{ cell.text }}</a>
+        {%- if key == 'name' -%}<a class="who" href="{{ P }}/?c={{ r.key|urlq }}" data-open>{{ cell.text }}</a>
         {%- else -%}{{ cell.text }}{%- endif -%}
       </td>
     {% endfor %}

@@ -3,10 +3,11 @@
   "use strict";
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+  const BASE = window.S2_BASE || "";    // "/s2" when served behind the Next.js app, "" standalone
   const LABEL = { shortlisted: "shortlisted", maybe: "marked maybe", rejected: "rejected", null: "moved back to review" };
 
   async function post(url, body) {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(BASE + url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok || data.ok === false) throw new Error(data.error || "Something went wrong. Try again.");
     return data;
@@ -146,7 +147,7 @@
     async open(key) {
       const drawer = $("[data-drawer]"), body = $("[data-drawer-body]");
       if (!drawer) return;
-      const r = await fetch("/panel?key=" + encodeURIComponent(key));
+      const r = await fetch(BASE + "/panel?key=" + encodeURIComponent(key));
       body.innerHTML = await r.text();
       $("[data-scrim]").hidden = false;
       drawer.classList.add("open");
@@ -249,7 +250,7 @@
     reset() { $("[data-file]").value = ""; this.show("drop"); },
     async preview(f) {
       const fd = new FormData(); fd.append("file", f);
-      const r = await fetch("/api/preview", { method: "POST", body: fd });
+      const r = await fetch(BASE + "/api/preview", { method: "POST", body: fd });
       const d = await r.json();
       if (!r.ok || !d.ok) { this.show("drop"); return this.error(d.error || "This file could not be read."); }
       this.file = d.file;
@@ -278,7 +279,7 @@
       fd.append("file", this.file);
       fd.append("use_ai", $("[data-ai]").checked ? "true" : "false");
       fd.append("refresh", $("[data-refresh]").checked ? "true" : "false");
-      const r = await fetch("/api/run", { method: "POST", body: fd });
+      const r = await fetch(BASE + "/api/run", { method: "POST", body: fd });
       const d = await r.json();
       if (!r.ok || !d.ok) return this.error(d.error || "Could not start the run.");
       this.show("progress");
@@ -293,7 +294,7 @@
     },
     poll(id) {
       const tick = async () => {
-        const r = await fetch("/api/jobs/" + id);
+        const r = await fetch(BASE + "/api/jobs/" + id);
         if (!r.ok) return this.error("Lost track of the run. Check the Candidates page.");
         const j = await r.json();
         this.render(j);
@@ -370,7 +371,7 @@
       this.actions(box, [this.button("Close", "btn", () => this.dlg.close())]);
     },
     confirm(d) {
-      if (!d.password_ok) return this.message("Email is not set up yet", d.message, { href: "/settings#email", label: "Open Settings" });
+      if (!d.password_ok) return this.message("Email is not set up yet", d.message, { href: BASE + "/settings#email", label: "Open Settings" });
       if (!d.recipients.length) {
         const box = this.shell("No one to email");
         box.appendChild(el("p", "mail-note", d.again ? "This candidate cannot be emailed." : "Everyone shortlisted has already been emailed, or cannot be."));

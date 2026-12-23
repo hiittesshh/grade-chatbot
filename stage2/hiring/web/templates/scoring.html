@@ -45,7 +45,7 @@
   <p class="hint">Changes are saved to rubric.toml and every candidate is rescored straight away. Profiles are not read again.</p>
   {% if error %}<p class="err">{{ error }}</p>{% endif %}
   {% for w in warnings %}<p class="warn-line">{{ w }}</p>{% endfor %}
-  <form method="post" action="/scoring" class="rubric">
+  <form method="post" action="{{ P }}/scoring" class="rubric">
     {% for sec in form %}
     <fieldset>
       <legend>{{ sec.title }}</legend>

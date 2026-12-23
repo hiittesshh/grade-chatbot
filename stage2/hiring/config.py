@@ -8,6 +8,41 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 
+
+def home() -> Path:
+    """Folder holding everything that lives on disk (tomls, secrets, resumes, sessions, assess, data).
+    HIRING_HOME moves it onto a persistent volume; unset means the project folder, as before."""
+    return Path(os.environ["HIRING_HOME"]) if os.environ.get("HIRING_HOME") else ROOT
+
+
+def read_path(name: str) -> Path:
+    """A toml file to read: HIRING_HOME's copy, else the repo's shipped default."""
+    p = home() / name
+    return p if p.exists() else ROOT / name
+
+
+def write_path(name: str) -> Path:
+    """A toml file to write: always in HIRING_HOME. If it is not there yet, the repo's copy is copied first."""
+    p = home() / name
+    if not p.exists() and (ROOT / name).exists() and p != ROOT / name:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes((ROOT / name).read_bytes())
+    return p
+
+
+def secrets_path() -> Path:
+    return home() / "secrets.toml"
+
+
+def data_path(name: str) -> Path:
+    """A relative data folder/file (sessions/...). Relative to the working folder as before, unless HIRING_HOME is set."""
+    return home() / name if os.environ.get("HIRING_HOME") else Path(name)
+
+
+# Secrets that can come from environment variables; these win over secrets.toml.
+ENV_SECRETS = {("anthropic", "api_key"): "ANTHROPIC_API_KEY", ("apify", "token"): "APIFY_TOKEN",
+               ("youtube", "api_key"): "YOUTUBE_API_KEY", ("email", "app_password"): "GMAIL_APP_PASSWORD"}
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "general": {"window_days": 90, "data_dir": "data", "db_path": "data/hiring.db"},
     "pacing": {"min_seconds": 4.0, "max_seconds": 12.0},
@@ -48,7 +83,7 @@ def load_toml(path: Path) -> dict:
 
 
 def load_config(path: str | Path | None = None) -> dict:
-    p = Path(path) if path else ROOT / "config.toml"
+    p = Path(path) if path else read_path("config.toml")
     cfg = _merge(DEFAULT_CONFIG, load_toml(p))
     if os.environ.get("HIRING_DB"):          # lets the dashboard/demo point at another database
         cfg["general"]["db_path"] = os.environ["HIRING_DB"]
@@ -58,13 +93,17 @@ def load_config(path: str | Path | None = None) -> dict:
 
 
 def load_secrets(path: str | Path | None = None) -> dict:
-    p = Path(path) if path else ROOT / "secrets.toml"
+    p = Path(path) if path else secrets_path()
     s = load_toml(p)
-    # environment variables win
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        s.setdefault("anthropic", {})["api_key"] = os.environ["ANTHROPIC_API_KEY"]
-    if os.environ.get("APIFY_TOKEN"):
-        s.setdefault("apify", {})["token"] = os.environ["APIFY_TOKEN"]
-    if os.environ.get("YOUTUBE_API_KEY"):
-        s.setdefault("youtube", {})["api_key"] = os.environ["YOUTUBE_API_KEY"]
+    for (section, key), var in ENV_SECRETS.items():      # environment variables win
+        if os.environ.get(var):
+            s.setdefault(section, {})[key] = os.environ[var]
     return s
+
+
+def secret(section: str, key: str, path: str | Path | None = None) -> str:
+    """One secret: the environment variable if set, else secrets.toml ('' when neither has it)."""
+    try:
+        return str((load_secrets(path).get(section) or {}).get(key) or "")
+    except Exception:  # noqa: BLE001
+        return ""

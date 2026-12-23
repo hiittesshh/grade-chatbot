@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
+from ..config import data_path
 from ..models import FetchResult, Post, Profile, parse_dt, to_int, utcnow
 from .base import Collector, handle_from_url
 
@@ -48,7 +49,7 @@ class InstagramCollector(Collector):
         L = instaloader.Instaloader(quiet=True, download_pictures=False, download_videos=False,
                                     download_video_thumbnails=False, save_metadata=False,
                                     compress_json=False, max_connection_attempts=1)
-        sess = Path(creds.get("session_file") or "sessions/instagram.session")
+        sess = Path(creds.get("session_file") or data_path("sessions/instagram.session"))
         if creds.get("sessionid") and creds.get("csrftoken"):
             # Reuse a logged-in browser session instead of a password login.
             cookies = {"sessionid": creds["sessionid"], "csrftoken": creds["csrftoken"]}

@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .config import ROOT
+from .config import secret, secrets_path as _secrets_path, write_path
 
 # Platforms Apify takes over when switched on. YouTube always uses the free official API.
 FREE = {"linkedin": "linkedin_api", "instagram": "instaloader", "x": "twscrape"}
@@ -39,8 +39,8 @@ def set_apify(enabled: bool, token: str | None = None, config_path: Path | None 
               secrets_path: Path | None = None) -> None:
     """Switch LinkedIn, Instagram and X to Apify (or back to the free scrapers). Turning it on needs a token,
     either passed here or already saved in secrets.toml."""
-    config_path = config_path or ROOT / "config.toml"
-    secrets_path = secrets_path or ROOT / "secrets.toml"
+    config_path = config_path or write_path("config.toml")
+    secrets_path = secrets_path or _secrets_path()
     if not secrets_path.exists():
         secrets_path.write_text("", encoding="utf-8")
     sec = secrets_path.read_text(encoding="utf-8")
@@ -56,14 +56,7 @@ def set_apify(enabled: bool, token: str | None = None, config_path: Path | None 
 
 
 def saved_token(secrets_path: Path | None = None) -> str:
-    import tomllib
-    p = secrets_path or ROOT / "secrets.toml"
-    if not p.exists():
-        return ""
-    try:
-        return (tomllib.loads(p.read_text(encoding="utf-8")).get("apify") or {}).get("token", "") or ""
-    except Exception:  # noqa: BLE001
-        return ""
+    return secret("apify", "token", secrets_path or _secrets_path())
 
 
 # ---------------------------------------------------------------- per platform: "free" or "apify"
@@ -89,8 +82,8 @@ def set_collector(platform: str, choice: str, config_path: Path | None = None,
                   secrets_path: Path | None = None) -> None:
     """Read one platform (linkedin / instagram / x) with the free reader or with Apify. Edits config.toml line by
     line so comments survive. Choosing Apify needs a saved token."""
-    config_path = config_path or ROOT / "config.toml"
-    secrets_path = secrets_path or ROOT / "secrets.toml"
+    config_path = config_path or write_path("config.toml")
+    secrets_path = secrets_path or _secrets_path()
     if platform not in FREE:
         raise ValueError(f"{platform!r} cannot be switched; choose one of {', '.join(FREE)}.")
     if choice not in CHOICES:
@@ -105,7 +98,7 @@ def set_collector(platform: str, choice: str, config_path: Path | None = None,
 def set_collectors(choices: dict[str, str], token: str | None = None, config_path: Path | None = None,
                    secrets_path: Path | None = None) -> None:
     """Save the token (if given), then apply each platform's choice. Validates everything before writing config."""
-    secrets_path = secrets_path or ROOT / "secrets.toml"
+    secrets_path = secrets_path or _secrets_path()
     _save_token(token, secrets_path)
     for platform, choice in choices.items():
         if platform not in FREE or choice not in CHOICES:
@@ -118,14 +111,7 @@ def set_collectors(choices: dict[str, str], token: str | None = None, config_pat
 
 # ---------------------------------------------------------------- email: the Google App Password lives only in secrets.toml
 def saved_email_password(secrets_path: Path | None = None) -> str:
-    import tomllib
-    p = secrets_path or ROOT / "secrets.toml"
-    if not p.exists():
-        return ""
-    try:
-        return (tomllib.loads(p.read_text(encoding="utf-8")).get("email") or {}).get("app_password", "") or ""
-    except Exception:  # noqa: BLE001
-        return ""
+    return secret("email", "app_password", secrets_path or _secrets_path())
 
 
 def set_email_password(password: str, secrets_path: Path | None = None) -> None:
@@ -136,7 +122,7 @@ def set_email_password(password: str, secrets_path: Path | None = None) -> None:
         raise ValueError("The password is empty.")
     if '"' in pw or "\\" in pw or not pw.isprintable():
         raise ValueError("The password has characters that cannot be saved. Paste the 16-letter App Password.")
-    p = secrets_path or ROOT / "secrets.toml"
+    p = secrets_path or _secrets_path()
     if not p.exists():
         p.write_text("", encoding="utf-8")
     p.write_text(_set_key_in_section(p.read_text(encoding="utf-8"), "email", "app_password", pw), encoding="utf-8")

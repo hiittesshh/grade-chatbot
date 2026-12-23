@@ -7,10 +7,9 @@ from pathlib import Path
 from typing import Optional
 
 from . import metrics as M
-from .config import ROOT
+from .config import read_path, write_path
 from .models import FetchResult, site_label
 
-RUBRIC_PATH = ROOT / "rubric.toml"
 LINKEDIN_MISSING = "LinkedIn missing: not eligible"
 AWAITING_AI = "awaiting AI assessment"
 LACKS_FINANCE = "Strong social skills, lacks finance"
@@ -19,13 +18,13 @@ PLATFORM_NAMES = {"linkedin": "LinkedIn", "instagram": "Instagram", "x": "X", "y
 
 
 def load_rubric(path: str | Path | None = None) -> dict:
-    with open(path or RUBRIC_PATH, "rb") as f:
+    with open(path or read_path("rubric.toml"), "rb") as f:
         return tomllib.load(f)
 
 
 def save_rubric(rubric: dict, path: str | Path | None = None) -> None:
     import tomli_w
-    with open(path or RUBRIC_PATH, "wb") as f:
+    with open(path or write_path("rubric.toml"), "wb") as f:
         tomli_w.dump(rubric, f)
 
 

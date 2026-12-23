@@ -55,7 +55,7 @@ export async function loginAction(_prev: ActionState, formData: FormData): Promi
   }
   fails.delete(ip);
   await startSession(parsed.data.name);
-  redirect("/admin");
+  redirect("/s2/");
 }
 
 export async function logoutAction(): Promise<void> {

@@ -13,9 +13,8 @@
 <header class="top">
   <div class="top-in">
 {% if embedded %}
-    <a class="mark" href="/admin/pipeline"><span class="mark-name">Grade Capital</span><span class="mark-sub">Hiring</span></a>
+    <a class="mark" href="{{ P }}/"><span class="mark-name">Grade Capital</span><span class="mark-sub">Hiring</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="/admin/pipeline">Pipeline</a>
       <a href="/admin">Candidates</a>
       <a href="{{ P }}/" {% if nav in ('candidates', 'table', 'add', 'scoring') %}aria-current="page"{% endif %}>Stage 2</a>
       <a href="{{ P }}/shortlisted" {% if nav == 'shortlisted' %}aria-current="page"{% endif %}>Shortlisted</a>

@@ -7,7 +7,7 @@ import { LoginForm } from "@/components/admin/login-form";
 export const metadata: Metadata = { title: "Sign in · Grade HR" };
 
 export default async function LoginPage() {
-  if (await getSession()) redirect("/admin");
+  if (await getSession()) redirect("/s2/");
   const configured = authConfigured();
   return (
     <main className="g2 grid min-h-screen place-items-center px-4 py-10">

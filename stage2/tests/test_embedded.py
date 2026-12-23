@@ -13,7 +13,7 @@ from hiring.web import create_app
 from tests import sample_data
 
 APP_JS = ROOT / "hiring" / "web" / "static" / "app.js"
-ADMIN_LINKS = {"/admin/pipeline", "/admin", "/admin/stage4", "/admin/logout"}
+ADMIN_LINKS = {"/admin", "/admin/stage4", "/admin/logout"}
 
 
 @pytest.fixture
@@ -101,9 +101,9 @@ def test_embedded_header(files, monkeypatch):
     t = cl.get("/").text
     main = re.findall(r'<nav class="nav" aria-label="Main">(.*?)</nav>', t, re.S)[0]
     hrefs = re.findall(r'href="([^"]+)"', main)
-    assert hrefs == ["/admin/pipeline", "/admin", "/s2/", "/s2/shortlisted", "/admin/stage4", "/s2/settings"]
+    assert hrefs == ["/admin", "/s2/", "/s2/shortlisted", "/admin/stage4", "/s2/settings"]
     assert re.search(r'href="/s2/" aria-current="page">Stage 2', t)
-    assert 'class="mark" href="/admin/pipeline"' in t and "Grade Capital" in t
+    assert 'class="mark" href="/s2/"' in t and "Grade Capital" in t
     assert '<form method="post" action="/admin/logout">' in t and "Sign out" in t
     sub = re.findall(r'<nav class="subnav" aria-label="Stage 2">(.*?)</nav>', t, re.S)[0]
     assert re.findall(r'href="([^"]+)"', sub) == ["/s2/", "/s2/table", "/s2/add", "/s2/scoring"]

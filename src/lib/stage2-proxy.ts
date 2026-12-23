@@ -36,7 +36,7 @@ function downPage(): Response {
 main{max-width:30rem;padding:2rem;background:#fff;border:1px solid #DDE0DA;border-radius:12px;margin:1rem}h1{font-size:1.4rem;margin:0 0 .5rem}p{margin:.4rem 0;color:#4A5560}
 a{display:inline-block;margin-top:1rem;color:#17212B;font-weight:600}</style></head><body><main>
 <h1>Stage 2 isn't running</h1><p>The Stage 2 dashboard didn't answer. Try again in a moment; if it keeps happening, ask whoever runs the server to restart it.</p>
-<a href="/admin/pipeline">Back to Pipeline</a></main></body></html>`;
+<a href="/admin">Back to Candidates</a></main></body></html>`;
   return new Response(body, { status: 502, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 

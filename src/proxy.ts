@@ -21,4 +21,7 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/admin", "/admin/:path*", "/s2", "/s2/:path*"] };
+// /s2/api/import is left out on purpose: Next cuts any request body that passes through this proxy at 10 MB
+// (experimental.proxyClientMaxBodySize), which silently truncated the data upload. That route needs no early redirect;
+// the /s2 route handler still checks the signed session before forwarding anything.
+export const config = { matcher: ["/admin", "/admin/:path*", "/s2", "/s2/((?!api/import).*)"] };

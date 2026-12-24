@@ -172,7 +172,7 @@ def test_import_happy_path_swaps_data_and_keeps_backup(server, bundle):
     before = cl.get("/api/candidates").json()["candidates"]
     assert [c["key"] for c in before] == []          # old candidate has no score yet
     r = post(cl, bundle)
-    assert r.status_code == 303 and r.headers["location"] == "/settings?imported=12&resumes=2#move-data"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?imported=12&resumes=2&kept=0#move-data"
     assert sorted(p.name for p in (server / "resumes").iterdir()) == ["a@example.com.pdf", "b@example.com.docx"]
     assert (server / "rubric.toml").read_bytes() == (ROOT / "rubric.toml").read_bytes()
     assert (server / "secrets.toml").read_text() == "# keep me\n"           # secrets untouched
@@ -188,6 +188,38 @@ def test_import_happy_path_swaps_data_and_keeps_backup(server, bundle):
     assert "12 candidates and 2 resumes" in s.text
 
 
+def test_import_keeps_hr_decisions_notes_and_emails_made_on_the_server(server, bundle):
+    """HR works on the server: an upload from the PC must not undo their shortlist, notes or email log."""
+    c = db.connect(server / "data" / "hiring.db")
+    c.execute("INSERT INTO candidates (key, email, name) VALUES ('priya.nair@example.com','priya.nair@example.com','Priya')")
+    db.set_decision(c, "priya.nair@example.com", "shortlisted")
+    db.set_note(c, "priya.nair@example.com", "Call on Monday")
+    db.set_decision(c, "old@example.com", "rejected")               # not in the bundle: goes with the old data
+    c.execute("INSERT INTO emails (candidate_key, to_addr, subject, status, error, sent_at) VALUES "
+              "('priya.nair@example.com','priya.nair@example.com','Congrats','sent',NULL,'2026-12-24T10:00:00Z')")
+    c.commit()
+    c.close()
+    cl = client()
+    r = post(cl, bundle)
+    assert r.status_code == 303 and "&kept=1" in r.headers["location"]
+    c = db.connect(server / "data" / "hiring.db")
+    d = db.get_decision(c, "priya.nair@example.com")
+    assert d["status"] == "shortlisted" and d["note"] == "Call on Monday"
+    assert db.get_decision(c, "old@example.com")["status"] is None
+    assert [tuple(r) for r in c.execute("SELECT subject FROM emails WHERE candidate_key='priya.nair@example.com'")] == [("Congrats",)]
+    c.close()
+    assert "1 HR decision and note already on this server was kept" in cl.get("/settings?imported=12&resumes=2&kept=1").text
+    # Importing the same bundle again does not log the email twice.
+    assert post(cl, bundle).status_code == 303
+    c = db.connect(server / "data" / "hiring.db")
+    assert c.execute("SELECT count(*) FROM emails WHERE candidate_key='priya.nair@example.com'").fetchone()[0] == 1
+    c.close()
+
+
+def test_keep_hr_work_without_a_server_db_is_a_no_op(tmp_path, bundle):
+    assert transfer.keep_hr_work(tmp_path / "missing.db", tmp_path / "x.db") == {"decisions": 0, "emails": 0}
+
+
 def test_next_request_after_import_reads_the_new_db(server, bundle):
     cl = client()
     assert cl.get("/api/summary?email=priya.nair@example.com").json()["found"] is False
@@ -198,7 +230,7 @@ def test_next_request_after_import_reads_the_new_db(server, bundle):
 
 def test_import_json_response(server, bundle):
     r = post(client(), bundle, headers={"accept": "application/json"})
-    assert r.status_code == 200 and r.json() == {"ok": True, "candidates": 12, "resumes": 2}
+    assert r.status_code == 200 and r.json() == {"ok": True, "candidates": 12, "resumes": 2, "kept_decisions": 0}
 
 
 def test_resume_found_by_file_name_after_move(server, bundle):
@@ -380,7 +412,7 @@ def test_settings_page_urls_are_prefixed(server, monkeypatch):
 def test_import_success_redirect_is_prefixed(server, bundle, monkeypatch):
     monkeypatch.setenv("HIRING_BASE_PATH", "/s2")
     r = post(client(), bundle)
-    assert r.headers["location"] == "/s2/settings?imported=12&resumes=2#move-data"
+    assert r.headers["location"] == "/s2/settings?imported=12&resumes=2&kept=0#move-data"
 
 
 # ---------------------------------------------------------------- /api/candidates

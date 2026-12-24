@@ -150,6 +150,45 @@ def validate_db(path: Path) -> int:
         raise ImportError_("hiring.db in the zip is not a readable database.")
 
 
+def keep_hr_work(server_db: Path, new_db: Path) -> dict:
+    """Copy HR's work on this server into the incoming database before it is swapped in, so an import never undoes it.
+    HR decides on the server, not on the computer that made the bundle, so for every candidate that is in both:
+    - the server's decision row (status, note, date) replaces the bundle's;
+    - emails the server logged are added to the bundle's log (each email once).
+    Candidates only in the server's copy are dropped with the rest of the old data, as before.
+    -> {"decisions": n kept, "emails": n added}."""
+    kept = {"decisions": 0, "emails": 0}
+    if not Path(server_db).exists():
+        return kept
+    src = sqlite3.connect(f"file:{Path(server_db).as_posix()}?mode=ro", uri=True)
+    dst = sqlite3.connect(str(new_db))
+    try:
+        def has(c, t):
+            return c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (t,)).fetchone() is not None
+        if not (has(dst, "candidates") and has(dst, "decisions") and has(dst, "emails")):
+            return kept
+        present = {r[0] for r in dst.execute("SELECT key FROM candidates")}
+        if has(src, "decisions"):
+            for key, status, note, at in src.execute("SELECT candidate_key, status, note, decided_at FROM decisions"):
+                if key in present and (status is not None or (note or "").strip()):
+                    dst.execute("""INSERT INTO decisions (candidate_key, status, note, decided_at) VALUES (?,?,?,?)
+                                   ON CONFLICT(candidate_key) DO UPDATE SET status=excluded.status, note=excluded.note,
+                                   decided_at=excluded.decided_at""", (key, status, note, at))
+                    kept["decisions"] += 1
+        if has(src, "emails"):
+            seen = set(dst.execute("SELECT candidate_key, to_addr, subject, sent_at FROM emails"))
+            for row in src.execute("SELECT candidate_key, to_addr, subject, status, error, sent_at FROM emails ORDER BY id"):
+                if row[0] in present and (row[0], row[1], row[2], row[5]) not in seen:
+                    dst.execute("INSERT INTO emails (candidate_key, to_addr, subject, status, error, sent_at) "
+                                "VALUES (?,?,?,?,?,?)", row)
+                    kept["emails"] += 1
+        dst.commit()
+        return kept
+    finally:
+        src.close()
+        dst.close()
+
+
 def _install(src: Path, dst: Path) -> None:
     """Move one file or folder into place (tests replace this to simulate a failure midway)."""
     dst.parent.mkdir(parents=True, exist_ok=True)

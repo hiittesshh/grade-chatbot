@@ -227,6 +227,7 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             return JSONResponse({"ok": ok, **data}, status)
         if ok:
             return RedirectResponse(f"{P}/settings?imported={data['candidates']}&resumes={data['resumes']}"
+                                    f"&kept={data.get('kept_decisions', 0)}"
                                     "#move-data", 303)
         return RedirectResponse(f"{P}/settings?error={quote(data['error'])}#move-data", 303)
 
@@ -267,6 +268,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
                 with lock:      # no pipeline run can start while the files are swapped
                     if any(j.state == "running" for j in jobs.values()):
                         return fail("A background run is in progress. Wait for it to finish, then import.", 409)
+                    # HR's decisions, notes and email log on this server win over the bundle's (see keep_hr_work).
+                    kept = transfer.keep_hr_work(db.resolve(config["general"]["db_path"]), tmp / "hiring.db")
                     # Every request opens its own sqlite connection (conn() above) and drops it when done, so after
                     # the swap the next request simply opens the new file; swap_in also runs gc to close strays.
                     transfer.swap_in(tmp, db.resolve(config["general"]["db_path"]), transfer.resumes_dir(config),
@@ -277,7 +280,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
                 return fail(f"The import failed and the old data was put back: {e}", 500)
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
-            return import_result(request, True, 200, candidates=n, resumes=int(manifest.get("resumes") or 0))
+            return import_result(request, True, 200, candidates=n, resumes=int(manifest.get("resumes") or 0),
+                                 kept_decisions=kept["decisions"])
         finally:
             import_lock.release()
 
@@ -420,7 +424,7 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
     # ---------------------------------------------------------------- settings
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, msg: str = "", error: str = "", imported: Optional[int] = None,
-                      resumes: Optional[int] = None):
+                      resumes: Optional[int] = None, kept: Optional[int] = None):
         c = cfg()
         rows = []
         for p in ("linkedin", "instagram", "x", "youtube"):
@@ -429,7 +433,7 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
                          "free": FREE_TEXT.get(p, ""), "current": c["collectors"].get(p, "")})
         return page(request, "settings.html", "settings", rows=rows,
                     have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error,
-                    imported=imported, imported_resumes=resumes, max_mb=import_max_bytes // (1024 * 1024),
+                    imported=imported, imported_resumes=resumes, imported_kept=kept, max_mb=import_max_bytes // (1024 * 1024),
                     email=template(), have_email_password=bool(password()),
                     email_sample=mailer.render(template(), mailer.SAMPLE["name"], logo_src=P + LOGO_URL))
 

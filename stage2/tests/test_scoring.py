@@ -123,22 +123,33 @@ def test_zero_activity_gives_zero_not_weak():
 
 
 # ---------------- LinkedIn missing rule
-@pytest.mark.parametrize("variant", ["not_shared", "scrape_failed", "company_only", "not_fetched"])
+@pytest.mark.parametrize("variant", ["not_shared", "company_only"])
 def test_linkedin_missing_not_eligible(variant):
     f = perfect_fetches()
     c = cand()
     if variant == "not_shared":
         del c["profiles"]["linkedin"]
-    elif variant == "scrape_failed":
-        f["linkedin"] = FetchResult.failure("linkedin", "linkedin_api", "challenge required")
-    elif variant == "company_only":
-        c["profiles"]["linkedin"]["is_company"] = True
     else:
-        del f["linkedin"]
+        c["profiles"]["linkedin"]["is_company"] = True
     r = S.score_candidate(R, c, resume(5, 5, 5), f, PERFECT_J)
     assert not r.eligible and S.LINKEDIN_MISSING in r.flag_texts
     assert r.social_points == 0
     assert all(x.points == 0 for x in r.rows if x.section in ("linkedin", "instagram"))
+
+
+@pytest.mark.parametrize("variant", ["scrape_failed", "not_fetched"])
+def test_linkedin_shared_but_unread_stays_eligible(variant):
+    """A profile we could not read yet is our gap, not the candidate's: score 0 for it, say so, never block."""
+    f = perfect_fetches()
+    if variant == "scrape_failed":
+        f["linkedin"] = FetchResult.failure("linkedin", "linkedin_api", "challenge required")
+    else:
+        del f["linkedin"]
+    r = S.score_candidate(R, cand(), resume(5, 5, 5), f, PERFECT_J)
+    assert r.eligible and S.LINKEDIN_MISSING not in r.flag_texts
+    assert "LinkedIn not checked yet: scores 0/25 for now" in r.flag_texts
+    assert sum(x.points for x in r.rows if x.section == "linkedin") == 0
+    assert r.social_points == 20                     # Instagram still counts
 
 
 def test_ineligible_ranks_below_higher_scoring_eligible():

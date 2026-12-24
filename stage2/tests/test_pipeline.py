@@ -108,7 +108,9 @@ def test_failed_fetch_is_recorded_and_retried(env):
     row = db.get_fetch_row(conn, "asha@example.com", "linkedin")
     assert row["ok"] == 0 and "blocked" in row["error"]
     sc = db.load_score(conn, "asha@example.com")
-    assert sc["eligible"] is False and scoring.LINKEDIN_MISSING in [f["text"] for f in sc["flags"]]
+    texts = [f["text"] for f in sc["flags"]]
+    assert sc["eligible"] is True and scoring.LINKEDIN_MISSING not in texts      # unread is not the candidate's fault
+    assert any(t.startswith("LinkedIn not checked yet") for t in texts)
     CountingCollector.calls.clear()
     run(cfg, None)                         # failed fetch is retried on re-run; good ones are reused
     assert any(p == "linkedin" and "asha-rao" in h for p, h in CountingCollector.calls)

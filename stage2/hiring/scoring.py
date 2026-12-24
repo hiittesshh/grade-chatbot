@@ -277,7 +277,10 @@ def score_candidate(rubric: dict, cand: dict, resume_eval: Optional[dict], fetch
                 if isinstance(v, (int, float)):
                     rows.append(Row(plat, key, key.capitalize(), v, 0.0, "missing", "data missing", "", detail))
             name = PLATFORM_NAMES[plat]
-            if policy == "ineligible":
+            if state in ("not_fetched", "failed"):
+                # Shared but not read (yet): our gap, not the candidate's. Never block them for it.
+                flags.append(Flag(f"{plat}_missing", f"{name} not checked yet: scores 0/{pmax:g} for now", "warn"))
+            elif policy == "ineligible":
                 out.eligible = False
                 flags.append(Flag(f"{plat}_missing",
                                   LINKEDIN_MISSING if plat == "linkedin" else f"{name} missing: not eligible",

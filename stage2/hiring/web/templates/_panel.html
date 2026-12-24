@@ -12,9 +12,9 @@
   </div>
 
   <div class="decide decide-wide" role="group" aria-label="Decision for {{ p.name }}">
-    <button class="d d-shortlisted" data-decide="shortlisted" aria-pressed="{{ 'true' if p.status == 'shortlisted' else 'false' }}">Shortlist</button>
-    <button class="d d-maybe" data-decide="maybe" aria-pressed="{{ 'true' if p.status == 'maybe' else 'false' }}">Maybe</button>
-    <button class="d d-rejected" data-decide="rejected" aria-pressed="{{ 'true' if p.status == 'rejected' else 'false' }}">Reject</button>
+    <button class="d d-shortlisted" data-decide="shortlisted" aria-pressed="{{ 'true' if p.status == 'shortlisted' else 'false' }}">{{ '✓ Shortlisted' if p.status == 'shortlisted' else 'Shortlist' }}</button>
+    <button class="d d-maybe" data-decide="maybe" aria-pressed="{{ 'true' if p.status == 'maybe' else 'false' }}">{{ '✓ Maybe' if p.status == 'maybe' else 'Maybe' }}</button>
+    <button class="d d-rejected" data-decide="rejected" aria-pressed="{{ 'true' if p.status == 'rejected' else 'false' }}">{{ '✓ Rejected' if p.status == 'rejected' else 'Reject' }}</button>
   </div>
 
   <section class="p-sec email-sec" data-email-section>

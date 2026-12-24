@@ -57,9 +57,9 @@
     </div>
     <div class="card-side">
       <div class="decide" role="group" aria-label="Decision for {{ x.name }}">
-        <button class="d d-shortlisted" data-decide="shortlisted" aria-pressed="{{ 'true' if x.status == 'shortlisted' else 'false' }}">Shortlist</button>
-        <button class="d d-maybe" data-decide="maybe" aria-pressed="{{ 'true' if x.status == 'maybe' else 'false' }}">Maybe</button>
-        <button class="d d-rejected" data-decide="rejected" aria-pressed="{{ 'true' if x.status == 'rejected' else 'false' }}">Reject</button>
+        <button class="d d-shortlisted" data-decide="shortlisted" aria-pressed="{{ 'true' if x.status == 'shortlisted' else 'false' }}">{{ '✓ Shortlisted' if x.status == 'shortlisted' else 'Shortlist' }}</button>
+        <button class="d d-maybe" data-decide="maybe" aria-pressed="{{ 'true' if x.status == 'maybe' else 'false' }}">{{ '✓ Maybe' if x.status == 'maybe' else 'Maybe' }}</button>
+        <button class="d d-rejected" data-decide="rejected" aria-pressed="{{ 'true' if x.status == 'rejected' else 'false' }}">{{ '✓ Rejected' if x.status == 'rejected' else 'Reject' }}</button>
       </div>
       <dl class="bars">
         {% for bar in x.bars %}

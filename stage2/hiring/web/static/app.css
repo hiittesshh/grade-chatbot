@@ -114,7 +114,9 @@ small { font-size: .78em; color: var(--ink-3); font-weight: 400; }
 .d { height: 32px; padding: 0 12px; border: 1px solid var(--line-2); background: var(--surface); border-radius: var(--r-ctl);
   font-size: 13.5px; font-weight: 500; color: var(--ink-2); cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
 .d:hover { color: var(--ink); border-color: #BAC1BB; }
-.d-shortlisted[aria-pressed="true"] { background: var(--pine); border-color: var(--pine); color: #fff; }
+.d-shortlisted[aria-pressed="true"] { background: var(--pine); border-color: var(--pine); color: #fff; font-weight: 600; }
+.d[aria-pressed="true"] { font-weight: 600; }
+.d-shortlisted[aria-pressed="true"]:hover { color: #fff; background: var(--pine); filter: brightness(1.08); }
 .d-maybe[aria-pressed="true"] { background: var(--amber-soft); border-color: #E0C48D; color: var(--amber); }
 .d-rejected[aria-pressed="true"] { background: var(--brick-soft); border-color: #E2BDB6; color: var(--brick); }
 .d:disabled { opacity: .6; cursor: progress; }

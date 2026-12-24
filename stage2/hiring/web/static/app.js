@@ -5,6 +5,10 @@
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const BASE = window.S2_BASE || "";    // "/s2" when served behind the Next.js app, "" standalone
   const LABEL = { shortlisted: "shortlisted", maybe: "marked maybe", rejected: "rejected", null: "moved back to review" };
+  // Button text: what pressing does, or (once pressed) the decision with a tick.
+  const BTN = { shortlisted: ["Shortlist", "✓ Shortlisted"], maybe: ["Maybe", "✓ Maybe"], rejected: ["Reject", "✓ Rejected"] };
+  const UNDO_ASK = { shortlisted: "Remove {n} from the shortlist?", maybe: "Clear 'maybe' for {n}?", rejected: "Undo the rejection of {n}?" };
+  const saving = new Set();      // candidate keys with a decision on its way: further clicks are ignored
 
   async function post(url, body) {
     const r = await fetch(BASE + url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -102,11 +106,15 @@
       empty.hidden = shown > 0;
     },
     async decide(key, status) {
+      if (saving.has(key)) return;                           // a double click must not send two decisions
       const card = $$(".card").find(c => c.dataset.key === key);
       const panel = $("[data-panel]");
       const prev = card ? card.dataset.status : (panel ? panel.dataset.status : "review");
       const next = prev === status ? null : status;          // pressing the active choice clears it
       const name = card ? $(".name", card).textContent : ($("#panel-name") || {}).textContent;
+      // Pressing the active choice again would clear it: ask first, so a stray second click changes nothing.
+      if (next === null && !window.confirm(UNDO_ASK[status].replace("{n}", (name || "this candidate").trim()))) return;
+      saving.add(key);
       const btns = $$("[data-decide]").filter(b => (b.closest(".card") || b.closest("[data-panel]")).dataset.key === key);
       btns.forEach(b => (b.disabled = true));
       try {
@@ -120,6 +128,7 @@
       } catch (err) {
         toast(err.message);
       } finally {
+        saving.delete(key);
         btns.forEach(b => (b.disabled = false));
       }
     },
@@ -130,7 +139,11 @@
       if (panel && panel.dataset.key === key) targets.push(panel);
       targets.forEach(t => {
         t.dataset.status = st;
-        $$("[data-decide]", t).forEach(b => b.setAttribute("aria-pressed", String(b.dataset.decide === status)));
+        $$("[data-decide]", t).forEach(b => {
+          const on = b.dataset.decide === status;
+          b.setAttribute("aria-pressed", String(on));
+          if (BTN[b.dataset.decide]) b.textContent = BTN[b.dataset.decide][on ? 1 : 0];
+        });
       });
       if (counts) {
         Object.entries(counts).forEach(([k, v]) => { const el = $(`[data-count="${k}"]`); if (el) el.textContent = v; });

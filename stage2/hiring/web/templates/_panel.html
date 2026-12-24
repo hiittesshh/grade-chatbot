@@ -98,6 +98,20 @@
       {% endfor %}
     </div>
 
+    <h4>Resume keywords</h4>
+    {% if p.keywords %}
+    <ul class="kw" aria-label="Keywords found in the resume">
+      {% for k in p.keywords %}
+      <li class="kw-row{% if k.found %} kw-yes{% endif %}">
+        <span class="kw-g">{{ k.group }}</span>
+        <span class="kw-s">{% if k.found %}✓ Found{% else %}✗ Not found{% endif %}</span>
+        {% if k.terms %}<span class="kw-t">{% for t in k.terms %}<span class="kw-chip">{{ t }}</span>{% endfor %}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="tiny">A word search in the resume text, not part of the score.</p>
+    {% else %}<p class="dim">No readable resume to search.</p>{% endif %}
+
     <h4>Resume, as Claude read it</h4>
     {% if p.resume_rows %}
       {% for r in p.resume_rows %}

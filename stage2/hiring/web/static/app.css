@@ -386,3 +386,13 @@ th[aria-sort="descending"] .arrow::after { content: "↓"; color: var(--pine); }
 
 /* Inside the merged app: same width as the Next.js admin pages, so the menu doesn't shift between them */
 .embedded .top-in, .embedded .subnav-in, .embedded .wrap { max-width: 1240px; }
+
+/* Resume keywords in the candidate panel */
+.kw { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 6px; }
+.kw-row { display: grid; grid-template-columns: 130px 92px 1fr; gap: 8px; align-items: start; font-size: 13.5px; color: var(--ink-3, #6b716c); }
+.kw-g { color: var(--ink); font-weight: 500; }
+.kw-s { white-space: nowrap; }
+.kw-yes .kw-s { color: var(--pine); font-weight: 600; }
+.kw-t { display: flex; flex-wrap: wrap; gap: 4px; }
+.kw-chip { padding: 1px 8px; border-radius: 999px; background: var(--pine-soft, #E4EFEA); color: var(--pine); font-size: 12.5px; }
+@media (max-width: 560px) { .kw-row { grid-template-columns: 1fr auto; } .kw-t { grid-column: 1 / -1; } }

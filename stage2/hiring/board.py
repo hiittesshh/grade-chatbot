@@ -9,7 +9,7 @@ import csv
 import io
 from typing import Optional
 
-from . import db, mailer, metrics as M, verdict as V
+from . import db, keywords, mailer, metrics as M, verdict as V
 from .models import site_label
 from .scoring import AWAITING_AI, PLATFORM_NAMES, _platform_state
 
@@ -226,6 +226,8 @@ def panel(conn, key: str, config: dict, rubric: dict) -> Optional[dict]:
         "bonus": {"points": sec["bonus"][0], "max": bonus_max},
         "platforms": [_platform_detail(p, c, fetches, judgements, sc, w) for p in PLATS],
         "resume_rows": resume_rows, "resume_pending": bool(ev and ev.get("pending")),
+        # Keyword check on the resume text (empty list when there is no readable resume).
+        "keywords": keywords.find(c.get("resume_text")) if (c.get("resume_text") or "").strip() else [],
         "resume_problem": "" if not ev or ev.get("ok") or ev.get("pending") or not resume_shared(sc)
         else ev.get("error", ""),
         "criteria": criteria, "flags": [f["text"] for f in sc["flags"] if f["severity"] != "info"

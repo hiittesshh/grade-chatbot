@@ -205,7 +205,7 @@ export async function startSession(name: string, email: string, phone: string | 
   } catch (e) {
     if (!(e instanceof S4AiError)) throw e;
     r = {
-      bubbles: [`Hey ${firstName(s)}! I'm from Grade's hiring team.`, "What are you up to these days work-wise?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
+      bubbles: [`Hey ${firstName(s)}! I'm the AI teammate on Grade Capital's hiring side. Grade is an Indian fintech in Gurugram that runs fully managed investment baskets.`, "Our team does the research for investors, and each one gets a real relationship manager. How's your day going?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
       advance: false,
       end: false,
     };

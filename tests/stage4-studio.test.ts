@@ -122,7 +122,7 @@ describe("studio drafts", () => {
   it("renders locked down, stores the draft and its png, and revises the previous html", async () => {
     const s = await sessionAt("make_post");
     const a = await studio.createDraft(s.id, "SIP vs FD, handle @asha.invests, 4:5");
-    expect(a).toMatchObject({ n: 1, remaining: 4 });
+    expect(a).toMatchObject({ n: 1, remaining: 2 }); // first image, then 2 changes
     const d1 = store.getDraft(s.id, a.draftId)!;
     expect(d1.html).toContain("@asha.invests");
     expect(d1.html).toContain("s4-size:1080x1350");
@@ -145,12 +145,12 @@ describe("studio drafts", () => {
     expect(studio.draftPng("other", a.draftId)).toBeNull();
   });
 
-  it("caps at 5 drafts", async () => {
+  it("caps at 3 drafts: the first image plus 2 changes", async () => {
     const s = await sessionAt("make_post");
-    for (let i = 1; i <= 5; i++) expect((await studio.createDraft(s.id, `try ${i}`)).remaining).toBe(5 - i);
+    for (let i = 1; i <= 3; i++) expect((await studio.createDraft(s.id, `try ${i}`)).remaining).toBe(3 - i);
     await expect(studio.createDraft(s.id, "one more")).rejects.toMatchObject({ code: "cap" });
     expect(studio.studioState(s.id).remaining).toBe(0);
-    expect(store.listDrafts(s.id)).toHaveLength(5);
+    expect(store.listDrafts(s.id)).toHaveLength(3);
   });
 });
 

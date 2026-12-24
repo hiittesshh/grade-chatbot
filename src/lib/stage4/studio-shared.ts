@@ -1,5 +1,6 @@
 /** Client-safe constants and helpers for the post studio (no node imports). */
-export const STUDIO_MAX_DRAFTS = 5;
+// The first image plus 2 changes.
+export const STUDIO_MAX_DRAFTS = 3;
 export const STUDIO_MAX_PROMPT = 600;
 /** Prefix of the candidate message recorded when a studio draft is submitted. */
 export const STUDIO_TAG = "[Studio post]";

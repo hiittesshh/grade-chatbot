@@ -293,6 +293,8 @@ def score_candidate(rubric: dict, cand: dict, resume_eval: Optional[dict], fetch
         mets[plat] = met
         out.social_points += _score_social_platform(plat, rubric, met, judgements.get(plat), rows, flags)
 
+    if cand.get("origin") == "resume_only":
+        flags.append(Flag("resume_only", "Resume only: no Zoho form answers (notice, CTC, location unknown)", "warn"))
     if cand.get("other_link"):
         flags.append(Flag("other_link", f"Shared a {site_label(cand['other_link'])} link, not a social profile",
                           "warn"))

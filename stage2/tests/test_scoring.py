@@ -311,3 +311,13 @@ def test_ai_judgement_missing_flagged():
     r = S.score_candidate(R, cand(), resume(), perfect_fetches(), {})
     assert any("AI content judgement missing" in t for t in r.flag_texts)
     assert next(x for x in r.rows if x.key == "quality" and x.section == "linkedin").band == "missing"
+
+
+def test_resume_only_candidate_is_flagged_not_blocked():
+    c = cand()
+    c["origin"] = "resume_only"
+    r = S.score_candidate(R, c, resume(), perfect_fetches(), PERFECT_J)
+    assert r.eligible
+    assert "Resume only: no Zoho form answers (notice, CTC, location unknown)" in r.flag_texts
+    assert not any(t.startswith("Resume only") for t in S.score_candidate(R, cand(), resume(), perfect_fetches(),
+                                                                           PERFECT_J).flag_texts)

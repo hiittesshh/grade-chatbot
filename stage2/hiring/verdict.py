@@ -80,6 +80,8 @@ def warnings(score: dict, cand: dict, fetches: dict) -> list[str]:
                         "company_only": f"Only a company {name} page shared",
                         "failed": f"{name} could not be read",
                         "not_fetched": f"{name} not checked yet"}.get(state, f"{name} missing"))
+    if "resume_only" in codes:
+        out.append("Resume only, no Zoho form answers")
     if "ai_pending" in codes:
         out.append("Awaiting Claude's assessment")
     if "lacks_finance" in codes:

@@ -64,24 +64,20 @@ const chatTurn = (aim: string): Plan => ({
   speakers: A,
 });
 
-/**
- * What the welcome says about Grade. Only facts from grade.capital (read 2026-12-24), with no returns or numbers.
- * Never mention crypto in this chat.
- */
-const ABOUT_GRADE_1 = "Grade Capital is an Indian fintech based in Gurugram that runs fully managed investment baskets.";
-const ABOUT_GRADE_2 =
-  "Grade's team does the research and rebalancing, and money moves straight from the investor's own bank account. Grade also runs free money-literacy drives, including in regional languages. The social team's job is to make finance feel simple and human.";
+/** What the welcome says about Grade: short, as the user worded it. No returns or numbers. Never mention crypto in this chat. */
+const ABOUT_GRADE = "Grade Capital is a fintech company that lets people invest in curated baskets.";
+const SOCIAL_JOB = "The social team's job is to make finance feel simple and human.";
 
 export const STEPS: Step[] = [
   {
     id: "welcome",
-    summary: "Say hi warmly, introduce yourself and Grade Capital in a few simple lines, and ask how they are doing. One exchange only, then the brief.",
+    summary: "Say hi warmly, introduce yourself and Grade Capital in one short line, and ask how they are doing. One exchange only, then the brief.",
     goal: "Make the candidate comfortable, like the start of a normal chat.",
     opener: () => ({
       directive:
-        `Bubble 1: a warm hi with their first name, that you are the AI teammate on Grade Capital's hiring side, and what Grade is, in simple words: ${ABOUT_GRADE_1} ` +
-        `Bubble 2: one or two simple sentences about how Grade works, picked from these facts and said in your own easy words: ${ABOUT_GRADE_2} ` +
-        "End bubble 2 by asking how they are doing, the way you would start any chat (e.g. 'How's your day going?'). Nothing else: no plan of the chat, no 'ready?', no quiz, no question about content, their job or CV. Each bubble stays under 220 characters.",
+        `Bubble 1: a warm hi with their first name, that you are the AI teammate on Grade Capital's hiring side, and in one short sentence what Grade is: ${ABOUT_GRADE} Nothing more about Grade (no location, no how it works). ` +
+        `Bubble 2: in your own simple words, ${SOCIAL_JOB} ` +
+        "Then end bubble 2 by asking how they are doing, the way you would start any chat (e.g. 'How's your day going?'). Nothing else: no plan of the chat, no 'ready?', no quiz, no question about content, their job or CV. Each bubble stays under 220 characters.",
       speakers: A,
     }),
     followUpHints: [],

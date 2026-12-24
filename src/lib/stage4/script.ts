@@ -70,7 +70,7 @@ const chatTurn = (aim: string): Plan => ({
  */
 const ABOUT_GRADE_1 = "Grade Capital is an Indian fintech based in Gurugram that runs fully managed investment baskets.";
 const ABOUT_GRADE_2 =
-  "Grade's team does the research and rebalancing, every investor gets a real relationship manager, and money moves straight from their own bank account. Grade also runs free money-literacy drives, including in regional languages. The social team's job is to make finance feel simple and human.";
+  "Grade's team does the research and rebalancing, and money moves straight from the investor's own bank account. Grade also runs free money-literacy drives, including in regional languages. The social team's job is to make finance feel simple and human.";
 
 export const STEPS: Step[] = [
   {

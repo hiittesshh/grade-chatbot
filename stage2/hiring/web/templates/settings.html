@@ -8,6 +8,7 @@
 {% if msg %}<p class="ok-line">{{ msg }}</p>{% endif %}
 {% if error %}<p class="err">{{ error }}</p>{% endif %}
 {% if imported is not none %}<p class="ok-line">Data moved to this server: {{ imported }} candidate{{ '' if imported == 1 else 's' }} and {{ imported_resumes or 0 }} resume{{ '' if imported_resumes == 1 else 's' }}. {% if imported_kept %} {{ imported_kept }} HR decision{{ '' if imported_kept == 1 else 's' }} and note{{ '' if imported_kept == 1 else 's' }} already on this server {{ 'was' if imported_kept == 1 else 'were' }} kept.{% endif %} The old data was kept in a backup folder.</p>{% endif %}
+{% if added_resumes is not none %}<p class="ok-line">Resumes added: {{ added_resumes }} resume{{ '' if added_resumes == 1 else 's' }}. Nothing else was changed.</p>{% endif %}
 
 <form class="panel-card settings" method="post" action="{{ P }}/settings">
   <h2 class="card-h">Reading profiles</h2>
@@ -92,6 +93,7 @@
 <form method="post" action="{{ P }}/api/import" enctype="multipart/form-data">
   <h2 class="card-h">Move data to this server</h2>
   <p class="hint">On the computer that has the data, run <code>python -m hiring bundle --out stage2-data.zip</code>, then choose that file here (up to {{ max_mb }} MB). It brings over the candidates, scores, decisions, resumes and the rubric, email and settings files. Passwords and keys are never included. HR's decisions, notes and sent-email log on this server are kept. Everything else on this server is replaced, after a backup.</p>
+  <p class="hint">Big data? Run <code>python -m hiring bundle --parts --out stage2-data.zip</code> instead. It makes small zips that upload quickly: upload part 1 (the data) first, then each resumes part. A resumes part only adds resumes and changes nothing else.</p>
   <label class="field"><span>Bundle file (.zip)</span>
     <input type="file" name="file" accept=".zip,application/zip" required></label>
   <label class="check"><input type="checkbox" name="confirm" value="yes" required> Replace the Stage 2 data on this server (a backup is kept)</label>

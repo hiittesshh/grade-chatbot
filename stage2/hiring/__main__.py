@@ -23,6 +23,8 @@ def main(argv=None) -> int:
     sub.add_parser("ingest", help="validate and store answers from assess/done, then re-score")
     bd = sub.add_parser("bundle", help="zip the database, resumes and settings files to move them to another server")
     bd.add_argument("--out", required=True, help="the zip file to write")
+    bd.add_argument("--parts", action="store_true",
+                    help="split into small zips (data first, then resumes parts of about 25 MB) that upload quickly")
     w = sub.add_parser("web", help="start the web app (default http://127.0.0.1:8600)")
     w.add_argument("--host", default="127.0.0.1")
     w.add_argument("--port", type=int, default=8600)
@@ -41,7 +43,16 @@ def main(argv=None) -> int:
     secrets = load_secrets()
     if args.cmd == "bundle":
         import os
-        from .transfer import make_bundle
+        from pathlib import Path
+        from .transfer import make_bundle, make_parts
+        if args.parts:
+            out = Path(args.out)
+            stem = out.stem if out.suffix.lower() == ".zip" else out.name
+            for path, m in make_parts(out.parent, stem, config=config):
+                what = f"{m['candidates']} candidates" if "candidates" in m else f"{m['resumes']} resumes"
+                print(f"{path}: {what}, {os.path.getsize(path) / 1e6:.1f} MB")
+            print("Upload them in this order on Settings, Move data to this server.")
+            return 0
         m = make_bundle(args.out, config)
         print(f"Bundle {args.out}: {m['candidates']} candidates, {m['resumes']} resumes, "
               f"{len(m['files'])} files, {os.path.getsize(args.out) / 1e6:.1f} MB")

@@ -85,6 +85,69 @@ def make_bundle(out: str | Path, config: Optional[dict] = None, root: Optional[P
     return manifest
 
 
+PART_MAX = 25 * 1024 * 1024
+
+
+def make_parts(out_dir: str | Path, stem: str = "stage2-data", part_max: int = PART_MAX,
+               config: Optional[dict] = None, root: Optional[Path] = None) -> list[tuple[Path, dict]]:
+    """Like make_bundle, but split into small zips that upload quickly: part 1 holds the database and settings files,
+    the next parts hold the resumes, each about `part_max` bytes at most (a single bigger resume gets a part to itself).
+    Importing part 1 replaces the data and keeps the resumes already on the server; a resumes part only adds resumes.
+    -> [(path, manifest)] in upload order."""
+    config = config or load_config()
+    root = Path(root) if root else home()
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rdir = resumes_dir(config)
+    resumes = sorted(f for f in rdir.iterdir() if f.is_file() and f.suffix.lower() in RESUME_EXTS) \
+        if rdir.is_dir() else []
+    groups: list[list[Path]] = []
+    size = 0
+    for f in resumes:
+        n = f.stat().st_size
+        if not groups or size + n > part_max:
+            groups.append([])
+            size = 0
+        groups[-1].append(f)
+        size += n
+    total = 1 + len(groups)
+    made = []
+    with tempfile.TemporaryDirectory(prefix="parts-") as tmp:
+        # Part 1: the database and settings files only (an empty resumes folder means "no resumes in this zip").
+        data_root = Path(tmp) / "data"
+        (data_root / "resumes").mkdir(parents=True)
+        cfg = {**config, "general": {**config["general"], "resumes_dir": str(data_root / "resumes")}}
+        out = out_dir / f"{stem}-part1of{total}-data.zip"
+        m = make_bundle(out, cfg, root)
+        made.append((out, m))
+        for i, group in enumerate(groups, start=2):
+            out = out_dir / f"{stem}-part{i}of{total}-resumes.zip"
+            files = {f"resumes/{f.name}": f for f in group}
+            m = {"created_at": datetime.now(timezone.utc).isoformat(), "kind": "resumes", "resumes": len(group),
+                 "files": {k: sha256_file(v) for k, v in files.items()}}
+            tmp_out = out.with_name(out.name + ".part")
+            with zipfile.ZipFile(tmp_out, "w", zipfile.ZIP_DEFLATED) as z:
+                for name, path in files.items():
+                    z.write(path, name)
+                z.writestr("manifest.json", json.dumps(m, indent=1))
+            tmp_out.replace(out)
+            made.append((out, m))
+    return made
+
+
+def add_resumes(src: Path, resumes_target: Path) -> int:
+    """Copy every resume in `src` into the server's resumes folder (same name: replaced). Nothing else changes."""
+    resumes_target.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for f in sorted(Path(src).iterdir()) if Path(src).is_dir() else []:
+        if f.is_file() and f.suffix.lower() in RESUME_EXTS:
+            part = resumes_target / (f.name + ".importing")
+            shutil.copyfile(f, part)
+            part.replace(resumes_target / f.name)
+            n += 1
+    return n
+
+
 # ---------------------------------------------------------------- import
 def extract_bundle(zip_file, dest: Path, max_unpacked: int = MAX_UNPACKED) -> dict:
     """Check every entry, extract into `dest`, verify sha256 against manifest.json. Returns the manifest.
@@ -106,7 +169,9 @@ def extract_bundle(zip_file, dest: Path, max_unpacked: int = MAX_UNPACKED) -> di
                 raise ImportError_(f"The zip has an unexpected file ({n!r}); nothing was imported.")
         if sum(i.file_size for i in infos) > max_unpacked:
             raise ImportError_("The zip unpacks to more than the allowed size; nothing was imported.")
-        if "manifest.json" not in names or "hiring.db" not in names:
+        resumes_only = "hiring.db" not in names and names and all(
+            n == "manifest.json" or n.lower().startswith("resumes/") for n in names) and len(names) > 1
+        if "manifest.json" not in names or ("hiring.db" not in names and not resumes_only):
             raise ImportError_("The zip is missing hiring.db or manifest.json.")
         dest.mkdir(parents=True, exist_ok=True)
         total = 0

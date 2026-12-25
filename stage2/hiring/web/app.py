@@ -260,6 +260,13 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
             tmp = hiring_home() / f".import-tmp-{uuid.uuid4().hex[:8]}"
             try:
                 manifest = transfer.extract_bundle(file.file, tmp, import_max_unpacked)
+                if not (tmp / "hiring.db").exists():
+                    # A resumes part ('bundle --parts'): add the resumes, leave every other file as it is.
+                    with lock:
+                        added = transfer.add_resumes(tmp / "resumes", transfer.resumes_dir(config))
+                    if "application/json" in request.headers.get("accept", ""):
+                        return JSONResponse({"ok": True, "added_resumes": added}, 200)
+                    return RedirectResponse(f"{P}/settings?added_resumes={added}#move-data", 303)
                 n = transfer.validate_db(tmp / "hiring.db")
                 tomls = {"config.toml": config_file or hiring_home() / "config.toml",
                          "rubric.toml": Path(rubric_path) if rubric_path else hiring_home() / "rubric.toml",
@@ -424,7 +431,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
     # ---------------------------------------------------------------- settings
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request, msg: str = "", error: str = "", imported: Optional[int] = None,
-                      resumes: Optional[int] = None, kept: Optional[int] = None):
+                      resumes: Optional[int] = None, kept: Optional[int] = None,
+                      added_resumes: Optional[int] = None):
         c = cfg()
         rows = []
         for p in ("linkedin", "instagram", "x", "youtube"):
@@ -433,7 +441,7 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
                          "free": FREE_TEXT.get(p, ""), "current": c["collectors"].get(p, "")})
         return page(request, "settings.html", "settings", rows=rows,
                     have_token=bool(S.saved_token(secrets_file)), msg=msg, error=error,
-                    imported=imported, imported_resumes=resumes, imported_kept=kept, max_mb=import_max_bytes // (1024 * 1024),
+                    imported=imported, imported_resumes=resumes, imported_kept=kept, added_resumes=added_resumes, max_mb=import_max_bytes // (1024 * 1024),
                     email=template(), have_email_password=bool(password()),
                     email_sample=mailer.render(template(), mailer.SAMPLE["name"], logo_src=P + LOGO_URL))
 

@@ -188,6 +188,51 @@ def test_import_happy_path_swaps_data_and_keeps_backup(server, bundle):
     assert "12 candidates and 2 resumes" in s.text
 
 
+def test_parts_split_data_and_resumes_by_size(source, tmp_path):
+    (source / "resumes" / "big@example.com.pdf").write_bytes(b"x" * 300)
+    made = transfer.make_parts(tmp_path / "out", "d", part_max=100, config=cfg_for(source), root=source)
+    paths = [p.name for p, _ in made]
+    assert paths == ["d-part1of3-data.zip", "d-part2of3-resumes.zip", "d-part3of3-resumes.zip"]
+    assert names(made[0][0]) == {"hiring.db", "manifest.json", *transfer.TOMLS}      # no resumes in part 1
+    assert made[0][1]["candidates"] == 12 and made[0][1]["resumes"] == 0
+    resumes = names(made[1][0]) | names(made[2][0])
+    assert resumes - {"manifest.json"} == {"resumes/a@example.com.pdf", "resumes/b@example.com.docx",
+                                           "resumes/big@example.com.pdf"}
+    assert all("hiring.db" not in names(p) for p, _ in made[1:])
+
+
+def test_parts_import_replaces_data_and_adds_resumes(server, source, tmp_path):
+    made = transfer.make_parts(tmp_path / "out", "d", part_max=5, config=cfg_for(source), root=source)
+    cl = client()
+    r = post(cl, made[0][0])
+    assert r.status_code == 303 and "imported=12&resumes=0" in r.headers["location"]
+    # the data part keeps the resumes already on the server
+    assert [p.name for p in (server / "resumes").iterdir()] == ["old@example.com.pdf"]
+    for p, _ in made[1:]:
+        r = post(cl, p)
+        assert r.status_code == 303 and r.headers["location"] == "/settings?added_resumes=1#move-data"
+    assert sorted(p.name for p in (server / "resumes").iterdir()) == [
+        "a@example.com.pdf", "b@example.com.docx", "old@example.com.pdf"]
+    assert (server / "resumes" / "a@example.com.pdf").read_bytes() == b"%PDF-1.4 a"
+    assert old_state(server)[0] != ["old@example.com"]          # database came from part 1, untouched since
+    assert "Resumes added: 1 resume." in cl.get("/settings?added_resumes=1").text
+
+
+def test_resumes_part_json_and_rejects_other_files(server, tmp_path):
+    z = custom_zip(tmp_path / "r.zip", {"resumes/n@example.com.pdf": b"pdf"})
+    r = post(client(), z, headers={"accept": "application/json"})
+    assert r.json() == {"ok": True, "added_resumes": 1}
+    z = custom_zip(tmp_path / "r2.zip", {"resumes/n@example.com.pdf": b"pdf", "rubric.toml": b"x"})
+    rejected(server, client(), z, "missing hiring.db")
+
+
+def test_bundle_cli_parts(source, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HIRING_HOME", str(source))
+    assert cli.main(["bundle", "--parts", "--out", str(tmp_path / "x" / "s.zip")]) == 0
+    out = capsys.readouterr().out
+    assert "s-part1of2-data.zip: 12 candidates" in out and "s-part2of2-resumes.zip: 2 resumes" in out
+
+
 def test_import_keeps_hr_decisions_notes_and_emails_made_on_the_server(server, bundle):
     """HR works on the server: an upload from the PC must not undo their shortlist, notes or email log."""
     c = db.connect(server / "data" / "hiring.db")

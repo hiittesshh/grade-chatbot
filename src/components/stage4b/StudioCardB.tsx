@@ -23,7 +23,7 @@ export function StudioCardB({ studio, disabled, onUse, onUpload }: { studio: Stu
     <section className="b-card b-studio" aria-label="Post studio">
       <h2 className="b-studio-h">{first ? "Describe your post" : `Draft ${current?.n ?? drafts.length}`}</h2>
       {first ? (
-        <p className="b-studio-sub">Say what it should show and we&apos;ll design a basic version. It takes up to 30 seconds.</p>
+        <p className="b-studio-sub">Write the headline, the text, the picture and the colours you want. We design only what you write, nothing extra. It takes up to 30 seconds.</p>
       ) : (
         <p className="b-studio-sub">{remaining > 0 ? `${remaining} ${remaining === 1 ? "change" : "changes"} left.` : "That was your last draft. Pick the one you like."}</p>
       )}

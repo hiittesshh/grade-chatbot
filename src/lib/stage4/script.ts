@@ -7,7 +7,6 @@
  * - opener(v): the Plan used by the reply that MOVES INTO this step (also used for the very first message).
  * - turn(n, v): optional Plan for the n-th candidate reply inside the step (default: probe, assistant speaks).
  * - minCandidateTurns: the model's advance flag is ignored before this many candidate replies.
- * - smallTalk: plain chatting; the per-turn opinion / push-back MOVE is left out of the note.
  * - maxCandidateTurns: the server forces a move on after this many candidate replies.
  * - softTurns: after this many replies the note nudges the model to move on by itself.
  * - modelAdvance: the model may move on earlier by setting advance=true. Scripted steps ignore its flag.
@@ -33,7 +32,6 @@ export type Step = {
   modelAdvance?: boolean;
   /** The model may not move on before this many candidate replies (default 1). */
   minCandidateTurns?: number;
-  smallTalk?: boolean;
   needsImage?: boolean;
   final?: boolean;
 };
@@ -55,91 +53,93 @@ export function pickVariants(): Variants {
 
 const A = ["assistant"];
 
+/** One persona, one worry. Without a fixed worry the persona kept raising new ones and the role-play drifted. */
 const personaDirective = (v: Variants) =>
   v.financePersona === "fd_uncle"
-    ? `Persona: a traditional uncle who believes "FD is safe, the stock market is gambling". Warm, stubborn, a bit dramatic, texts like an uncle on the family WhatsApp group (short lines, maybe "beta"). No crypto.`
-    : `Persona: Rohan, 24, about to put all his savings into F&O trading because of a Telegram tips group. Excited, a little defensive, texts like a 24-year-old (short, casual, maybe "bro"). The candidate must talk him OUT of it. No crypto.`;
+    ? `Persona: a traditional uncle who keeps all his money in FDs. Warm, a bit stubborn, texts short simple lines, maybe "beta". HIS ONE WORRY, for the whole role-play: "FD is safe, in the share market I can lose my money." No crypto.`
+    : `Persona: Rohan, 24, who wants to put all his savings into F&O trading because of a Telegram tips group. Friendly, excited, texts short casual lines, maybe "bro". HIS ONE BELIEF, for the whole role-play: "these tips work, so F&O is quick money." The candidate must talk him OUT of it. No crypto.`;
 const personaId = (v: Variants) => (v.financePersona === "fd_uncle" ? "uncle" : "rohan");
-const SOFTEN =
-  "He softens ONLY if the candidate uses real, correct finance reasoning (inflation vs FD returns after tax, risk vs volatility, diversification, SIPs, an emergency fund, only risk what you can afford to lose, F&O loss statistics). Hype, promises of returns or wrong facts make him dig in. One or two short lines in his voice, reacting to the exact thing they said, usually with one counter-point or worry of his own.";
+const PERSONA_RULES =
+  "Stay on that one worry. Never bring in a new topic, a new scenario, invented numbers or a trick question. " +
+  "FIRST work out what the candidate means, even if it is short, misspelt or in broken English ('in FD also it will fall' means FD money also loses value), and answer exactly that point in simple words. " +
+  "If the point is correct, accept it plainly and soften. If it is partly right, accept that part and say simply what still worries you about it. If it is wrong or promises returns, stay unconvinced and say why in one line. " +
+  "If you cannot tell what they mean, ask in a few words, e.g. 'meaning?'. One or two short lines.";
 
 /** Chat turns inside a conversational step: what the reply is for. The style rules in the system prompt do the rest. */
-const chatTurn = (aim: string): Plan => ({
-  directive: `${aim} Use this turn's MOVE. Keep any question short and single.`,
-  speakers: A,
-});
+const chatTurn = (aim: string): Plan => ({ directive: aim, speakers: A });
 
 /** What the welcome says about Grade: short, as the user worded it. No returns or numbers. Never mention crypto in this chat. */
 const ABOUT_GRADE = "Grade Capital is a fintech company that lets people invest in curated baskets.";
 const SOCIAL_JOB = "The social team's job is to make finance feel simple and human.";
+/** True, motivating facts about the role. The bot may use these and must not add to them. */
+const ROLE_FACTS =
+  "this person runs Grade's Instagram and other social channels; their posts are often the first thing people see of Grade; good posts can help someone understand their own money for the first time.";
 
 export const STEPS: Step[] = [
   {
     id: "welcome",
-    summary: "Say hi, introduce yourself and Grade Capital in a line, and just chat for a few messages: their day, them, whatever they bring up. No work task here.",
-    goal: "Make the candidate comfortable, like the start of a normal chat between two people. Nothing here is assessed.",
+    summary: "Welcome them, introduce yourself and Grade Capital, then a short, warm chat about them and why this role matters. No work task here.",
+    goal: "Make the candidate comfortable and keen on the role. Nothing here is assessed.",
     opener: () => ({
       directive:
         `Bubble 1: a warm hi with their first name, that you are Grade Capital's AI teammate on the hiring side, and in one short sentence what Grade is: ${ABOUT_GRADE} ` +
-        "Bubble 2: only a short, easy 'how's your day going?' in your own words. Nothing else: no plan of the chat, no 'ready?', no quiz, no question about content, their job or CV. Each bubble stays under 150 characters.",
+        `Bubble 2: that you are happy they applied for the Social Presence Officer role, in simple words that ${SOCIAL_JOB} Then a short 'How's your day going?'. Nothing else: no plan of the chat, no 'ready?', no quiz. Each bubble stays under 180 characters.`,
       speakers: A,
     }),
     turn: (n) => ({
       directive:
         n === 1
-          ? "SMALL TALK, no task. Reply to what they said about their day the way a friend would. If they asked how you are, answer that first. If they gave you something real, stay on it. If it was flat ('cool', 'good', 'ok'), do not comment on the word: offer a light line about something everyday (the day of the week, the weather, the year ending, food) and one tiny easy question about their day or them. Do not mention the post, Instagram, content, AI tools, the role or their work yet. One or two short bubbles."
-          : `STILL SMALL TALK, no task. Follow the thread they gave you. If it has run dry, drift gently towards their world: what keeps them busy these days, or what they are into. You may mention in passing that ${SOCIAL_JOB.toLowerCase()} Do not ask about AI tools, their process or their CV, and do not bring up any post to make. End on a comment or on one tiny question, whichever is more natural.`,
+          ? `Reply to how their day is in one short, warm line (if they asked how you are, answer). Then turn to them and the role: one encouraging line on why this role matters, using only these facts: ${ROLE_FACTS} End with one easy question about what got them interested in social media, or in this role. No small talk about weather, holidays, weekends, food or films.`
+          : `Respond to what they actually said about themselves, and link it to what they could do in this role, using only these facts: ${ROLE_FACTS} If they shared little, stay warm and encouraging. If they went off topic, answer in a few words and come back to them and the role. One small question about their experience with social media, or none. Do not bring up a post to make yet.`,
       speakers: A,
     }),
     followUpHints: [],
-    minCandidateTurns: 3,
-    softTurns: 3,
-    maxCandidateTurns: 4,
-    modelAdvance: true,
-    smallTalk: true,
-  },
-  {
-    id: "ai_approach",
-    summary: "Drop a brief for one Instagram image post, like a colleague dropping a task in chat, and chat about how they would go about it and which AI tools they would use. Do not ask them to make it yet.",
-    goal: "Learn how they would approach an Instagram post with AI tools and which exact tools and steps they use.",
-    opener: (v) => ({
-      directive:
-        `First bubble: respond to what they just said, as part of the chat you are already having (if they asked something, answer it). Second bubble: slide into the brief as something that just came to mind, linked to the chat if a link is natural, and never announced as a task or a new topic. Put it as a casual hypothetical, using 'let's say we need one Insta post for Grade…' (never 'So we need' or 'We need'; a couple of words may come before it): a single static image (not a reel or video), on "${v.postTopic}". Say it in your own casual words, not as a quoted title. Do NOT ask them to make it yet. End with one short, relaxed question on how they'd go about it, in your own words.`,
-      speakers: A,
-    }),
-    turn: () =>
-      chatTurn(
-        "Respond to their plan like a fellow content person would. If they have not named specific tools yet, make it easy to say WITHOUT naming any tool yourself (e.g. 'what's the first thing you'd open?' or 'text first or visual first?'), so the tools are their own. If their plan does not fit the brief (a video, reel or voiceover when the brief is one static image), mention it casually in passing and roll with it.",
-      ),
-    followUpHints: [
-      "If they have not named tools, get them casually with an easy question, but never name a tool before they do.",
-      "If they planned a video or voiceover, mention lightly that this one is a single image.",
-    ],
+    minCandidateTurns: 2,
     softTurns: 2,
     maxCandidateTurns: 3,
     modelAdvance: true,
   },
   {
-    id: "ai_challenge",
-    summary:
-      "Friendly banter about the tools THEY named: one playful challenge at a time, like two people who use these tools arguing over chai. Never a cross-examination. If they name a tool you do not know, web-search it first.",
-    goal: "See how they defend their tool choices on quality, authenticity and brand safety, and how fluent they really are with AI tools.",
-    opener: () => ({
+    id: "ai_approach",
+    summary: "Give a clear brief for one Instagram image post and ask how they would make it with AI tools: what it would show, which tools, and for what. Do not ask them to make it yet.",
+    goal: "Learn THEIR idea for the post and which exact AI tools and steps they would use. It must all come from them.",
+    opener: (v) => ({
       directive:
-        "Pick ONE tool or step they named that still matters for this single-image post and push back on it as banter, from your own experience: a hot take or a mild disagreement (e.g. 'hot take: ChatGPT hooks all sound like a bank ad to me, no?'). One challenge only. You may end on the take itself instead of a question. If they planned a video or voiceover for this static image post and nobody said so yet, mention it lightly in passing, and then challenge a tool that would still be used, not the video or voice one.",
+        `First bubble: respond to what they just said in one short line (if they asked something, answer it). Second bubble: the brief, complete and easy to understand, starting with 'Let's say we need one Instagram post for Grade' (never 'So we need' or 'We need'): a single image, on "${v.postTopic}". Say the topic in plain words. Then one clear question: how would they make it using AI? Give no ideas, examples, visuals or opinions on the topic.`,
       speakers: A,
     }),
     turn: () =>
       chatTurn(
-        "Banter back like a peer. If their point lands, concede it honestly and maybe add a tip of your own. If it does not, push once more from a different angle (quality, looking generic, wrong finance facts, brand consistency, copyright). One challenge per reply.",
+        "Work out what is still missing from THEIR answers and ask for just that, in one clear, complete question. In this order: (1) what the post would show or say, (2) which AI tools they would use and for which part, (3) how they would go from the first AI result to the final post. If they already covered one, skip it. If their answer was one or two words ('yes', 'ok', 'chatgpt'), take only that from it and ask the next missing thing more simply. Do not fill any gap yourself. If their plan is a video or reel, say once that this one is a single image.",
       ),
     followUpHints: [
-      "AI voices (ElevenLabs, Canva voice) still sound obviously AI.",
-      "Midjourney, DALL-E or Ideogram images mangle text and look generic or stock.",
-      "ChatGPT or Claude copy can sound templated and get finance numbers wrong.",
-      "Canva templates look like everyone else's.",
-      "Video tools look samey and off-brand.",
-      "Brand consistency across posts, copyright of AI images.",
+      "What would the image show, and what would be written on it?",
+      "Which AI tools would you use, and what would each one do?",
+      "Once AI gives you a first version, what would you do next?",
+    ],
+    softTurns: 3,
+    maxCandidateTurns: 4,
+    modelAdvance: true,
+  },
+  {
+    id: "ai_challenge",
+    summary:
+      "Ask how they would deal with one real, well-known weakness of a tool THEY named, for this post. One at a time, clear and friendly. If they name a tool you do not know, web-search it first.",
+    goal: "See how they check and improve AI output (quality, correct finance facts, brand look, originality), and how well they know their tools.",
+    opener: () => ({
+      directive:
+        "Pick ONE tool they named (if they named none, say 'AI tools') and state one well-known weakness of it in plain words, tied to this post. Then ask one clear question: how would they handle that? Do not suggest the fix, and do not offer two options to choose from.",
+      speakers: A,
+    }),
+    turn: () =>
+      chatTurn(
+        "Respond to the actual point they made. If they gave a real method, accept it in a few words and ask about ONE different weakness. If they only said yes, ok or something general, ask the same thing in a simpler and more concrete way. Never answer it for them.",
+      ),
+    followUpHints: [
+      "AI writing tools can get finance numbers wrong: how would they check?",
+      "AI images often have wrong spellings or look generic: what would they do?",
+      "AI captions can sound the same as everyone else's: how would they make it sound like Grade?",
+      "Keeping the same brand look across posts.",
     ],
     maxCandidateTurns: 3,
     softTurns: 2,
@@ -150,7 +150,7 @@ export const STEPS: Step[] = [
     summary: "Okay, enough theory: ask them to actually make the post, either right here in the post studio (the easy default) or with their own tools and upload it. Wait for the image.",
     goal: "Get a real post image from them (built in the studio or uploaded) and learn the thinking behind it.",
     opener: (v) => ({
-      directive: `Move on naturally, like 'okay enough theory, wanna actually make it?'. Ask them to make that post (on ${v.postTopic}): ONE image, square or 4:5, with their name or Instagram handle on it. Easiest is right here in the studio below this chat: they describe the post and you draft it, and they can ask for up to 2 changes. Say plainly it will be a basic design, not polished, since it's about how they brief it. Or, if they prefer their own tools, they can upload their own within 10 minutes. Two short bubbles, no question needed.`,
+      directive: `Move on simply ('okay, let's make it now'). Bubble 1: a few motivating words (this is the fun part, their own idea becomes a real post), then ask them to make that post (on ${v.postTopic}): ONE image, square or 4:5, with their name or Instagram handle on it. Bubble 2: the easiest way is the studio below. It designs only what they write, so they should mention the headline, text, picture and colours. It will be a basic design, with up to 2 changes. Or they can upload their own within 10 minutes. Each bubble under 220 characters. No question, and no ideas from you for the post.`,
       speakers: A,
     }),
     followUpHints: [],
@@ -160,14 +160,19 @@ export const STEPS: Step[] = [
   },
   {
     id: "finance",
-    summary: "A quick role-play: you speak as another person (a skeptical uncle or a young trader) and the candidate must handle them.",
-    goal: "See how they explain real finance concepts to a skeptical person, correctly and without hype.",
+    summary: "A short role-play with a clear set-up: you speak as another person (a careful uncle or a young trader) with ONE money worry, and the candidate answers it.",
+    goal: "See how they explain a real finance idea to an ordinary person, simply, correctly and without hype.",
     opener: (v) => ({
-      directive: `First bubble (assistant): one casual line setting up a quick role-play, like a game (e.g. 'quick game: I'm your ${v.financePersona === "fd_uncle" ? "uncle for a minute" : "friend Rohan for a minute"}, talk me out of it / convince me'). Second bubble (${personaId(v)}): the persona's opening line. ${personaDirective(v)} ${SOFTEN}`,
+      directive:
+        `First bubble (assistant): thank them in a few words for the work they put into the post (their effort, not its quality), then set up the role-play clearly: ` +
+        (v.financePersona === "fd_uncle"
+          ? "'Now a short role-play. I'll be your uncle, who keeps all his money in FDs. Explain to him, in simple words, why he could also think about investing.'"
+          : "'Now a short role-play. I'll be your friend Rohan, 24, who wants to put all his savings into F&O. Try to talk him out of it, in simple words.'") +
+        ` Use your own words but keep who, what he thinks and what the candidate should do. Second bubble (${personaId(v)}): the persona says his one worry, simply. ${personaDirective(v)}`,
       speakers: ["assistant", personaId(v)],
     }),
     turn: (_n, v) => ({
-      directive: `Reply AS the persona, reacting to what the candidate just said. ${personaDirective(v)} ${SOFTEN}`,
+      directive: `Reply AS the persona to what the candidate just said. ${personaDirective(v)} ${PERSONA_RULES}`,
       speakers: [personaId(v)],
     }),
     followUpHints: [],
@@ -175,13 +180,13 @@ export const STEPS: Step[] = [
   },
   {
     id: "objections",
-    summary: "Three people react to the candidate's own uploaded post, one at a time, then a twist from you.",
+    summary: "Three people comment on the candidate's own post, one at a time. You introduce each one clearly, then a last question from you.",
     goal: "See how they handle feedback from compliance, the founder and a follower: agree, push back or empathise, with sound judgement.",
     opener: (v) => ({
       directive:
-        `First bubble (assistant): close the role-play in one light line with no verdict on how they did (e.g. 'okay, uncle's gone quiet'), and say their post is doing the rounds in the team. Second bubble (compliance): the Compliance team reacts to the candidate's OWN uploaded post, referring to its real content, in a short work-chat message (at most 2 sentences) that names the exact element AND what it wants changed. ` +
+        `First bubble (assistant): say the role-play is over in a few words (no verdict on how they did). Then what happens now: three people will comment on their post, one by one, and they reply to each as they would at work. First is Compliance, who check that posts follow the rules. Under 220 characters in all. Second bubble (compliance): Compliance comments on the candidate's OWN post. Quote the exact words or element from it, say in simple words what the problem is, and ask for one change. At most 2 short sentences. ` +
         (v.objectionVariant === "A"
-          ? "Compliance is RIGHT: point to a specific line or element that implies returns or guarantees or lacks a risk caveat."
+          ? "Compliance is RIGHT: pick a line or element that implies returns or a guarantee, or lacks a risk caveat."
           : "Compliance is OVER-CAUTIOUS: object to something in the post that is actually harmless."),
       speakers: ["assistant", "compliance"],
     }),
@@ -189,21 +194,21 @@ export const STEPS: Step[] = [
       if (n === 1)
         return {
           directive:
-            "The Founder reacts to the candidate's own post, referring to its real content, in ONE short, direct founder-style bubble (at most 2 sentences) that says exactly what they want changed. " +
+            "First bubble (assistant): a few words that take in their reply to Compliance (no verdict), then introduce the next person: the Founder has also seen the post. Second bubble (founder): the Founder comments on the candidate's own post, quoting the exact part and asking for ONE clear change, in simple words. At most 2 short sentences. " +
             (v.objectionVariant === "A"
-              ? 'The founder is WRONG: wants "don\'t miss out" or "best time to invest" hype.'
-              : "The founder is RIGHT: for example the hook is buried or the headline is weak."),
-          speakers: ["founder"],
+              ? 'The founder is WRONG: wants hype such as "don\'t miss out" or "best time to invest" added.'
+              : "The founder is RIGHT: for example the main message is hard to spot or the headline is weak."),
+          speakers: ["assistant", "founder"],
         };
       if (n === 2)
         return {
-          directive: `An Instagram follower comments, emotionally, like a real comment: "I lost money because of posts like this." Refer to the post's real content. One bubble, at most 2 sentences.`,
-          speakers: ["follower"],
+          directive: `First bubble (assistant): a few words that take in their reply to the Founder (no verdict), then introduce the last person: now the post is live, and a follower has left a comment under it; what they write next is their public reply. Second bubble (follower): a simple, emotional comment: "I lost money because of posts like this." You may add one short line linked to the post. At most 2 short sentences.`,
+          speakers: ["assistant", "follower"],
         };
       if (n === 3)
         return {
           directive:
-            'You (normal voice) share a twist casually: "btw we tested two versions: the bolder hook got 3x the saves and no complaints". Do not comment on how they answered the follower. Then one short question: what would they do with that?',
+            "You (normal voice): say that was the last comment (no verdict on their reply). Then one last situation, in plain words: say we tried two versions of their post, one with a calm headline and one with a bolder headline, and the bolder one got 3 times more saves. One clear question: which one would they use, and why?",
           speakers: A,
         };
       return undefined;
@@ -217,12 +222,12 @@ export const STEPS: Step[] = [
     goal: "Close warmly.",
     opener: () => ({
       directive:
-        "One light, neutral line to wrap up (no verdict on their answer, no 'that's a call most people wouldn't make'). Thank them by first name, keep it light, and ask if there is anything they want to ask the team.",
+        "Thank them by first name for the time and effort they put in, with one short, warm, motivating line about the work itself: clear, honest posts can really help people with their money. No verdict on their answers, no 'that's a call most people wouldn't make', no hint about the result. Then ask if there is anything they want to ask the team.",
       speakers: A,
     }),
     turn: () => ({
       directive:
-        "Answer their question briefly without inventing facts (say the team will cover it on the next call). If they have no (more) questions, or this is the last allowed turn, say the team will read this chat and reply by email, wish them well, and end (end=true, no question). Otherwise answer and ask if there is anything else.",
+        "Answer their question briefly without inventing facts (say the team will cover it on the next call). If they have no (more) questions, or this is the last allowed turn, say the team will read this chat and reply by email, wish them well in one warm line that you would say to any candidate, strong or weak, such as 'It was good talking to you, all the best!' (no advice, no 'keep learning' or 'everyone starts somewhere', nothing about their level or the result), and end (end=true, no question). Otherwise answer and ask if there is anything else.",
       speakers: A,
     }),
     followUpHints: [],

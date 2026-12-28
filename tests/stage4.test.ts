@@ -93,10 +93,37 @@ describe("stage 4 engine", () => {
 
   it("stays in small talk for the first replies, even if the model wants to move on", async () => {
     const s = await engine.startSession("Asha", "a@example.com");
-    await say(s.id, 2, "[[advance]] cool");
+    await say(s.id, 1, "[[advance]] cool");
     expect(stepOf(s.id)).toBe(STEP.welcome);
     await say(s.id, 1, "[[advance]] cool");
     expect(stepOf(s.id)).toBe(STEP.ai_approach);
+  });
+
+  it("explains when the candidate is lost, without using up their turn, and only twice per step", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await say(s.id, M[STEP.welcome]);
+    const before = store.getSession(s.id)!;
+    const r = await engine.takeTurn(s.id, "[[confused]] did not get it");
+    expect(r.bubbles.every((b) => b.speaker === "assistant")).toBe(true);
+    await engine.takeTurn(s.id, "[[confused]] what?");
+    expect(store.getSession(s.id)).toMatchObject({ stepIndex: before.stepIndex, turnsInStep: before.turnsInStep });
+    await engine.takeTurn(s.id, "[[confused]] what?");
+    expect(store.getSession(s.id)!.turnsInStep).toBe(before.turnsInStep + 1);
+  });
+
+  it("shortens two bubbles separately, keeping who is speaking and what about", () => {
+    const filler = "This sentence is only here to make the whole message far too long for one chat bubble. ".repeat(4);
+    const [a, b] = engine.forceShort([`The role-play is over. Next is Compliance. ${filler}`, `The line "safe returns" sounds like a promise. ${filler}Can you change that line?`]);
+    expect(a).toMatch(/^The role-play is over\. Next is Compliance\./);
+    expect(b).toMatch(/^The line "safe returns" sounds like a promise\./);
+    expect(b).toMatch(/Can you change that line\?$/);
+    expect(engine.needsFix([a, b], engine.HARD_CHARS, engine.HARD_SENTENCES)).toBe(false);
+  });
+
+  it("gives a lone bubble to the character, not to the assistant who introduces them", () => {
+    const b = (text: string) => ({ text, speaker: "assistant" });
+    expect(engine.applySpeakers([b("x")], ["assistant", "founder"])[0].speaker).toBe("founder");
+    expect(engine.applySpeakers([b("x"), b("y")], ["assistant", "founder"]).map((x) => x.speaker)).toEqual(["assistant", "founder"]);
   });
 
   it("tells the model the day in India, not UTC", async () => {
@@ -154,8 +181,12 @@ describe("stage 4 engine", () => {
     for (let i = 0; i < 3; i++) await engine.takeTurn(s.id, "my take");
     speakers.push(...botRows(s.id).slice(mark - 1).map((m) => m.speaker));
     // compliance (entering), then founder, follower, assistant twist
-    expect(speakers[0]).toBe("compliance");
-    expect(speakers.filter((x, i, a) => a.indexOf(x) === i)).toEqual(["compliance", "founder", "follower", "assistant"]);
+    expect(speakers[0]).toBe("compliance"); // last bubble of the entering reply
+    // the assistant introduces the founder and the follower, then asks the last question itself
+    expect(speakers.filter((x) => x !== "assistant")).toEqual(["compliance", "founder", "follower"]);
+    expect(speakers[speakers.indexOf("founder") - 1]).toBe("assistant");
+    expect(speakers[speakers.indexOf("follower") - 1]).toBe("assistant");
+    expect(speakers[speakers.length - 1]).toBe("assistant");
     expect(stepOf(s.id)).toBe(STEP.objections);
     await say(s.id, 1);
     expect(stepOf(s.id)).toBe(STEP.close);

@@ -8,6 +8,9 @@ import { createSession, getSession, listMessages, newId, saveTurn, type Session 
 
 export const MAX_BUBBLE_CHARS = 220;
 export const MAX_SENTENCES = 3;
+/** Over 220 / 3 the model is asked to rewrite. If the rewrite is still a little long it is sent whole: cutting it lost the part that made it clear. */
+export const HARD_CHARS = 300;
+export const HARD_SENTENCES = 4;
 export const MAX_CANDIDATE_CHARS = 1500;
 
 export type TurnResult = { bubbles: BotBubble[]; ended: boolean; hiccup?: boolean; messageId?: string; imageUrl?: string };
@@ -46,12 +49,12 @@ export function sentences(s: string): string[] {
 }
 
 /** True when the reply breaks the style rules (length, sentences, bubble count, markdown, lists, several questions). */
-export function needsFix(bubbles: string[]): boolean {
+export function needsFix(bubbles: string[], maxChars = MAX_BUBBLE_CHARS, maxSentences = MAX_SENTENCES): boolean {
   if (bubbles.length < 1 || bubbles.length > 2) return true;
   let questions = 0;
   for (const b of bubbles) {
-    if (b.length > MAX_BUBBLE_CHARS) return true;
-    if (sentences(b).length > MAX_SENTENCES) return true;
+    if (b.length > maxChars) return true;
+    if (sentences(b).length > maxSentences) return true;
     if (LIST_MARKER.test(b) || MD_MARKER.test(b) || QUESTIONNAIRE.test(b)) return true;
     questions += (b.match(/\?/g) ?? []).length;
   }
@@ -66,8 +69,27 @@ function trimTo(s: string, max: number): string {
   return /\?$/.test(s) ? `${base}?` : `${base}\u2026`;
 }
 
-/** Last-resort repair: strip markdown, then pack into at most 2 short bubbles, keeping the closing question last. */
+/** Shorten one bubble from the end, so its opening (who is speaking, what about) survives. A closing question is kept. */
+function shortenBubble(bubble: string, keepQuestion: boolean): string {
+  const all = sentences(stripMarkdown(bubble)).filter((s, i, a) => !s.includes("?") || (keepQuestion && i === a.length - 1));
+  const last = all[all.length - 1] ?? "";
+  const tail = last.includes("?") ? trimTo(last, 140) : "";
+  const out: string[] = [];
+  for (const s of tail ? all.slice(0, -1) : all) {
+    const room = HARD_CHARS - (tail ? tail.length + 1 : 0) - out.join(" ").length - (out.length ? 1 : 0);
+    if (out.length + (tail ? 1 : 0) >= HARD_SENTENCES || (s.length > room && out.length)) break;
+    out.push(trimTo(s, room));
+  }
+  return [...out, tail].filter(Boolean).join(" ");
+}
+
+/** Last-resort repair: strip markdown, then at most 2 short bubbles, keeping the closing question last. */
 export function forceShort(bubbles: string[]): string[] {
+  // Two bubbles are often two different speakers: shorten each on its own and never mix them.
+  if (bubbles.length === 2) {
+    const two = bubbles.map((b, i) => shortenBubble(b, i === 1));
+    if (two.every(Boolean)) return two;
+  }
   const all = bubbles.flatMap((b) => sentences(stripMarkdown(b))).map((s) => trimTo(s, MAX_BUBBLE_CHARS));
   if (all.length === 0) return [];
   if (all.length === 1) return all;
@@ -97,7 +119,7 @@ export async function guard(reply: AiReply, retry: () => Promise<AiReply>): Prom
       if (!(e instanceof S4AiError)) throw e; // keep the first reply and repair it below
     }
   }
-  t = needsFix(t) ? forceShort(t) : t.map(stripMarkdown);
+  t = needsFix(t, HARD_CHARS, HARD_SENTENCES) ? forceShort(t) : t.map(stripMarkdown);
   if (t.length === 0) {
     return { bubbles: [{ text: "Sorry, I lost my train of thought for a second. Could you say that again?", speaker: DEFAULT_SPEAKER }], advance: false, end: false };
   }
@@ -115,7 +137,7 @@ function history(sessionId: string): ChatTurn[] {
 }
 
 const DEFAULT_PLAN: Plan = {
-  directive: "React to what they just said in a few specific words, then ask ONE question that builds on their answer.",
+  directive: "Respond to what they just said in a few specific words, then ask ONE clear question that builds on their answer.",
   speakers: [DEFAULT_SPEAKER],
 };
 
@@ -167,16 +189,28 @@ export function decide(session: Session, hasImageNow: boolean, hasImageEver: boo
 
 /** The server owns who speaks each bubble; the model's speaker labels are only advisory. */
 export function applySpeakers(bubbles: BotBubble[], speakers: string[]): BotBubble[] {
-  return bubbles.map((b, i) => ({ text: b.text, speaker: speakers[Math.min(i, speakers.length - 1)] ?? DEFAULT_SPEAKER }));
+  // Fewer bubbles than planned: the introduction was dropped, so what is left belongs to the last speaker(s).
+  const who = speakers.slice(-Math.max(1, bubbles.length));
+  return bubbles.map((b, i) => ({ text: b.text, speaker: who[Math.min(i, who.length - 1)] ?? DEFAULT_SPEAKER }));
+}
+
+/** Explanations that do not cost the candidate a turn, per step. A cap, so a chat can always finish. */
+export const MAX_CLARIFY = 2;
+
+/** Candidate messages stored in this step beyond the counted turns are the ones that were answered with an explanation. */
+export function mayClarify(session: Session): boolean {
+  const cur = STEPS[session.stepIndex];
+  if (cur.needsImage || cur.final) return false;
+  const sent = listMessages(session.id).filter((m) => m.role === "candidate" && m.stepId === cur.id).length;
+  return sent - session.turnsInStep < MAX_CLARIFY;
 }
 
 async function reply(
   session: Session,
   hist: ChatTurn[],
   d: Decision | null,
-  opts?: { hasImageNow?: boolean },
+  opts?: { mayClarify?: boolean },
 ): Promise<AiReply> {
-  void opts;
   const cur = STEPS[session.stepIndex];
   const next = STEPS[session.stepIndex + 1];
   const v = session.variants;
@@ -189,6 +223,7 @@ async function reply(
     turnsInStep: opening ? 0 : d.turnsAfter,
     plan: opening ? cur.opener(v) : d.plan,
     nextPlan: next?.opener(v),
+    mayClarify: opts?.mayClarify,
   });
   const base = { system: buildSystemPrompt(), history: hist, stateNote: note, firstName: firstName(session) };
   const first = await generateReply(base);
@@ -205,7 +240,7 @@ export async function startSession(name: string, email: string, phone: string | 
   } catch (e) {
     if (!(e instanceof S4AiError)) throw e;
     r = {
-      bubbles: [`Hey ${firstName(s)}! I'm Grade Capital's AI teammate on the hiring side. We're a fintech company that lets people invest in curated baskets.`, "How's your day going?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
+      bubbles: [`Hey ${firstName(s)}! I'm Grade Capital's AI teammate on the hiring side. We're a fintech company that lets people invest in curated baskets.`, "Happy you applied for the Social Presence Officer role. Our social team's job is to make finance feel simple and human. How's your day going?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
       advance: false,
       end: false,
     };
@@ -232,6 +267,7 @@ export async function takeTurn(
   try {
     const hasImageEver = !!image || listMessages(sessionId).some((m) => m.imagePath);
     const d = decide(session, !!image, hasImageEver);
+    const canClarify = mayClarify(session);
     const messageId = newId();
     const imagePath = image ? saveImage(sessionId, messageId, image.mime, image.bytes) : null;
     const hist: ChatTurn[] = [
@@ -240,7 +276,7 @@ export async function takeTurn(
     ];
     let r: AiReply;
     try {
-      r = await reply(session, hist, d);
+      r = await reply(session, hist, d, { mayClarify: canClarify });
     } catch (e) {
       if (e instanceof S4AiError) {
         if (imagePath) removeImage(imagePath); // nothing was stored, so the candidate will resend
@@ -254,7 +290,10 @@ export async function takeTurn(
     let turns = d.turnsAfter;
     let ended = false;
     let botStep = cur;
-    if (cur.final) {
+    const clarified = canClarify && r.clarify === true;
+    if (clarified) {
+      turns = session.turnsInStep; // an explanation: same step, same turn, asked again
+    } else if (cur.final) {
       ended = d.forced || r.end;
     } else if (d.forced || (d.modelMayAdvance && r.advance)) {
       stepIndex += 1;
@@ -262,7 +301,7 @@ export async function takeTurn(
       botStep = STEPS[stepIndex];
     }
     // Speakers: the plan of whichever step the reply belongs to (entering a step uses its opener plan).
-    const plan = stepIndex !== session.stepIndex ? botStep.opener(session.variants) : d.plan;
+    const plan = clarified ? DEFAULT_PLAN : stepIndex !== session.stepIndex ? botStep.opener(session.variants) : d.plan;
     const bubbles = applySpeakers(r.bubbles, plan.speakers);
     saveTurn(sessionId, { text, imagePath, id: messageId, stepId: cur.id }, bubbles, { stepIndex, turnsInStep: turns, ended }, botStep.id);
     if (ended) scheduleAutoScore(sessionId); // background, never throws

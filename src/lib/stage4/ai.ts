@@ -24,7 +24,7 @@ export type AiRequest = {
   firstName?: string;
 };
 
-export type AiReply = { bubbles: BotBubble[]; advance: boolean; end: boolean };
+export type AiReply = { bubbles: BotBubble[]; advance: boolean; end: boolean; /** This reply only explains something the candidate did not understand. */ clarify?: boolean };
 
 /** Thrown when the model cannot be reached or returns nothing usable. The caller must not advance state. */
 export class S4AiError extends Error {
@@ -41,6 +41,7 @@ const replySchema = z.object({
     .transform((bs) => bs.map((b) => ({ text: b.text, speaker: normalizeSpeaker(b.speaker) }))),
   advance: z.boolean().default(false),
   end: z.boolean().default(false),
+  clarify: z.boolean().default(false),
 });
 
 const JSON_SCHEMA = {
@@ -57,8 +58,9 @@ const JSON_SCHEMA = {
     },
     advance: { type: "boolean" },
     end: { type: "boolean" },
+    clarify: { type: "boolean" },
   },
-  required: ["bubbles", "advance", "end"],
+  required: ["bubbles", "advance", "end", "clarify"],
   additionalProperties: false,
 };
 
@@ -251,7 +253,7 @@ function cliPrompt(req: AiRequest): string {
     req.extraNote ?? "",
     "</state>",
     "",
-    'Write YOUR next message now. Reply with ONLY one JSON object {"bubbles": [{"text": string, "speaker": string}], "advance": boolean, "end": boolean}. No other text.',
+    'Write YOUR next message now. Reply with ONLY one JSON object {"bubbles": [{"text": string, "speaker": string}], "advance": boolean, "end": boolean, "clarify": boolean}. No other text.',
   ].join("\n");
 }
 
@@ -308,12 +310,13 @@ function cliReply(req: AiRequest): Promise<AiReply> {
 /**
  * Deterministic. Test switches inside the candidate's last message:
  * [[long]] over-long reply (fixed on retry), [[stubborn]] over-long even on retry, [[md]] markdown reply,
- * [[advance]] sets advance, [[end]] sets end, [[fail]] throws.
+ * [[advance]] sets advance, [[end]] sets end, [[confused]] sets clarify, [[fail]] throws.
  */
 export function fakeReply(req: AiRequest): AiReply {
   const r = fakeRaw(req);
   const hint = /BUBBLE SPEAKERS: (.+)/.exec(req.stateNote)?.[1]?.split(",").map((x) => x.trim()) ?? [DEFAULT_SPEAKER];
-  return { ...r, bubbles: r.bubbles.map((text, i) => ({ text, speaker: hint[Math.min(i, hint.length - 1)] })) };
+  const lost = [...req.history].reverse().find((t) => t.role === "candidate")?.text.includes("[[confused]]") ?? false;
+  return { ...r, clarify: lost, bubbles: r.bubbles.map((text, i) => ({ text, speaker: hint[Math.min(i, hint.length - 1)] })) };
 }
 
 function fakeRaw(req: AiRequest): { bubbles: string[]; advance: boolean; end: boolean } {

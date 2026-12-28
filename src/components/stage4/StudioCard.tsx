@@ -22,7 +22,7 @@ export function StudioCard({ studio, disabled, onUse, onUpload }: { studio: Stud
   return (
     <section aria-label="Post studio" className="mt-3 rounded-2xl border border-rule bg-paper p-3 shadow-card">
       <p className="text-md font-semibold text-ink">{first ? "Describe your post" : `Draft ${current?.n ?? drafts.length} of ${drafts.length + remaining}`}</p>
-      {first && <p className="mt-0.5 text-sm text-ink-2">Say what it should show and I&apos;ll design a basic version. It takes up to 30 seconds.</p>}
+      {first && <p className="mt-0.5 text-sm text-ink-2">Write the headline, the text, the picture and the colours you want. I design only what you write, nothing extra. It takes up to 30 seconds.</p>}
 
       {current && (
         <div className="mt-2">

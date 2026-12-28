@@ -160,7 +160,7 @@ export function decide(session: Session, hasImageNow: boolean, hasImageEver: boo
     mode: "stay",
     plan: cur.turn?.(turns, v) ?? DEFAULT_PLAN,
     forced: false,
-    modelMayAdvance: cur.modelAdvance === true,
+    modelMayAdvance: cur.modelAdvance === true && turns >= (cur.minCandidateTurns ?? 1),
     turnsAfter: turns,
   };
 }
@@ -205,7 +205,7 @@ export async function startSession(name: string, email: string, phone: string | 
   } catch (e) {
     if (!(e instanceof S4AiError)) throw e;
     r = {
-      bubbles: [`Hey ${firstName(s)}! I'm the AI teammate on Grade Capital's hiring side. Grade is a fintech company that lets people invest in curated baskets.`, "On the social team, our job is to make finance feel simple and human. How's your day going?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
+      bubbles: [`Hey ${firstName(s)}! I'm Grade Capital's AI teammate on the hiring side. We're a fintech company that lets people invest in curated baskets.`, "How's your day going?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
       advance: false,
       end: false,
     };

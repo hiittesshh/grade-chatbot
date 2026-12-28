@@ -6,6 +6,8 @@
  * - goal: what we want to learn. Hidden from the candidate.
  * - opener(v): the Plan used by the reply that MOVES INTO this step (also used for the very first message).
  * - turn(n, v): optional Plan for the n-th candidate reply inside the step (default: probe, assistant speaks).
+ * - minCandidateTurns: the model's advance flag is ignored before this many candidate replies.
+ * - smallTalk: plain chatting; the per-turn opinion / push-back MOVE is left out of the note.
  * - maxCandidateTurns: the server forces a move on after this many candidate replies.
  * - softTurns: after this many replies the note nudges the model to move on by itself.
  * - modelAdvance: the model may move on earlier by setting advance=true. Scripted steps ignore its flag.
@@ -29,6 +31,9 @@ export type Step = {
   /** After this many candidate replies the note nudges the model to move on (it still may stay up to maxCandidateTurns). */
   softTurns?: number;
   modelAdvance?: boolean;
+  /** The model may not move on before this many candidate replies (default 1). */
+  minCandidateTurns?: number;
+  smallTalk?: boolean;
   needsImage?: boolean;
   final?: boolean;
 };
@@ -71,17 +76,27 @@ const SOCIAL_JOB = "The social team's job is to make finance feel simple and hum
 export const STEPS: Step[] = [
   {
     id: "welcome",
-    summary: "Say hi warmly, introduce yourself and Grade Capital in one short line, and ask how they are doing. One exchange only, then the brief.",
-    goal: "Make the candidate comfortable, like the start of a normal chat.",
+    summary: "Say hi, introduce yourself and Grade Capital in a line, and just chat for a few messages: their day, them, whatever they bring up. No work task here.",
+    goal: "Make the candidate comfortable, like the start of a normal chat between two people. Nothing here is assessed.",
     opener: () => ({
       directive:
-        `Bubble 1: a warm hi with their first name, that you are the AI teammate on Grade Capital's hiring side, and in one short sentence what Grade is: ${ABOUT_GRADE} Nothing more about Grade (no location, no how it works). ` +
-        `Bubble 2: in your own simple words, ${SOCIAL_JOB} ` +
-        "Then end bubble 2 by asking how they are doing, the way you would start any chat (e.g. 'How's your day going?'). Nothing else: no plan of the chat, no 'ready?', no quiz, no question about content, their job or CV. Each bubble stays under 220 characters.",
+        `Bubble 1: a warm hi with their first name, that you are Grade Capital's AI teammate on the hiring side, and in one short sentence what Grade is: ${ABOUT_GRADE} ` +
+        "Bubble 2: only a short, easy 'how's your day going?' in your own words. Nothing else: no plan of the chat, no 'ready?', no quiz, no question about content, their job or CV. Each bubble stays under 150 characters.",
+      speakers: A,
+    }),
+    turn: (n) => ({
+      directive:
+        n === 1
+          ? "SMALL TALK, no task. Reply to what they said about their day the way a friend would. If they asked how you are, answer that first. If they gave you something real, stay on it. If it was flat ('cool', 'good', 'ok'), do not comment on the word: offer a light line about something everyday (the day of the week, the weather, the year ending, food) and one tiny easy question about their day or them. Do not mention the post, Instagram, content, AI tools, the role or their work yet. One or two short bubbles."
+          : `STILL SMALL TALK, no task. Follow the thread they gave you. If it has run dry, drift gently towards their world: what keeps them busy these days, or what they are into. You may mention in passing that ${SOCIAL_JOB.toLowerCase()} Do not ask about AI tools, their process or their CV, and do not bring up any post to make. End on a comment or on one tiny question, whichever is more natural.`,
       speakers: A,
     }),
     followUpHints: [],
-    maxCandidateTurns: 1,
+    minCandidateTurns: 3,
+    softTurns: 3,
+    maxCandidateTurns: 4,
+    modelAdvance: true,
+    smallTalk: true,
   },
   {
     id: "ai_approach",
@@ -89,7 +104,7 @@ export const STEPS: Step[] = [
     goal: "Learn how they would approach an Instagram post with AI tools and which exact tools and steps they use.",
     opener: (v) => ({
       directive:
-        `React to how they said they are doing in a few warm words (if they asked back, answer in a line). Then set up the brief as a casual hypothetical, starting with 'Let's say we need one Insta post for Grade…' (never 'So we need' or 'We need'): a single static image (not a reel or video), on "${v.postTopic}". Say it in your own casual words, not as a quoted title. Do NOT ask them to make it yet. End with one short question: how would they go about it?`,
+        `First bubble: respond to what they just said, as part of the chat you are already having (if they asked something, answer it). Second bubble: slide into the brief as something that just came to mind, linked to the chat if a link is natural, and never announced as a task or a new topic. Put it as a casual hypothetical, using 'let's say we need one Insta post for Grade…' (never 'So we need' or 'We need'; a couple of words may come before it): a single static image (not a reel or video), on "${v.postTopic}". Say it in your own casual words, not as a quoted title. Do NOT ask them to make it yet. End with one short, relaxed question on how they'd go about it, in your own words.`,
       speakers: A,
     }),
     turn: () =>
@@ -100,7 +115,8 @@ export const STEPS: Step[] = [
       "If they have not named tools, get them casually with an easy question, but never name a tool before they do.",
       "If they planned a video or voiceover, mention lightly that this one is a single image.",
     ],
-    maxCandidateTurns: 2,
+    softTurns: 2,
+    maxCandidateTurns: 3,
     modelAdvance: true,
   },
   {

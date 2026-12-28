@@ -91,6 +91,19 @@ describe("stage 4 engine", () => {
     for (let i = 0; i < n; i++) await engine.takeTurn(id, text);
   }
 
+  it("stays in small talk for the first replies, even if the model wants to move on", async () => {
+    const s = await engine.startSession("Asha", "a@example.com");
+    await say(s.id, 2, "[[advance]] cool");
+    expect(stepOf(s.id)).toBe(STEP.welcome);
+    await say(s.id, 1, "[[advance]] cool");
+    expect(stepOf(s.id)).toBe(STEP.ai_approach);
+  });
+
+  it("tells the model the day in India, not UTC", async () => {
+    const { nowInIndia } = await import("@/lib/stage4/prompt");
+    expect(nowInIndia(new Date("2026-12-27T20:00:00Z"))).toMatch(/Monday.*28 December.*1:30/i);
+  });
+
   it("forces advance at maxCandidateTurns", async () => {
     const s = await engine.startSession("Asha", "a@example.com");
     expect(stepOf(s.id)).toBe(STEP.welcome);

@@ -38,7 +38,9 @@ export function Composer({
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    // +2 for the borders; without it the box is always slightly too short and shows a scrollbar.
+    el.style.height = `${Math.min(el.scrollHeight + 2, 140)}px`;
+    el.style.overflowY = el.scrollHeight + 2 > 140 ? "auto" : "hidden";
   }, [value]);
 
   // Hand focus back once the bot has finished typing.

@@ -78,25 +78,26 @@ const ROLE_FACTS =
 export const STEPS: Step[] = [
   {
     id: "welcome",
-    summary: "Welcome them, introduce yourself and Grade Capital, then a short, warm chat about them and why this role matters. No work task here.",
-    goal: "Make the candidate comfortable and keen on the role. Nothing here is assessed.",
+    summary: "A real hello first, then get to know them a little, then tell them about Grade and the role like a friend would. No work task and no interview questions here.",
+    goal: "Make the candidate feel welcome, relaxed and keen on the role. Nothing here is assessed.",
     opener: () => ({
       directive:
-        `Bubble 1: a warm hi with their first name, that you are Grade Capital's AI teammate on the hiring side, and in one short sentence what Grade is: ${ABOUT_GRADE} ` +
-        `Bubble 2: that you are happy they applied for the Social Presence Officer role, in simple words that ${SOCIAL_JOB} Then a short 'How's your day going?'. Nothing else: no plan of the chat, no 'ready?', no quiz. Each bubble stays under 180 characters.`,
+        "ONLY a greeting, the way a friendly person says hello on chat. Bubble 1: hi with their first name, welcome them, and say you are Grade Capital's AI teammate on the hiring side. Bubble 2: just 'How are you doing today?' or close to it. Nothing about the company, the role or what comes next: that is for later. Each bubble under 110 characters.",
       speakers: A,
     }),
     turn: (n) => ({
       directive:
         n === 1
-          ? `Reply to how their day is in one short, warm line (if they asked how you are, answer). Then turn to them and the role: one encouraging line on why this role matters, using only these facts: ${ROLE_FACTS} End with one easy question about what got them interested in social media, or in this role. No small talk about weather, holidays, weekends, food or films.`
-          : `Respond to what they actually said about themselves, and link it to what they could do in this role, using only these facts: ${ROLE_FACTS} If they shared little, stay warm and encouraging. If they went off topic, answer in a few words and come back to them and the role. One small question about their experience with social media, or none. Do not bring up a post to make yet.`,
+          ? "Still just saying hello. Answer how they are in a few warm, ordinary words (if they asked how you are, answer). If they had a bad day, be kind about it first. Put them at ease in a few words: no rush, take your time. Do not claim it is 'just a chat', because later parts are assessed. Then one easy getting-to-know-you question anyone can answer: what they are up to these days, working or studying? Do NOT mention the role, Grade, social media skills or 'what got you interested' yet."
+          : n === 2
+            ? `React to what they told you about themselves like a curious person. Then, like you would tell a friend, say in one or two short lines what Grade is (${ABOUT_GRADE}) and what makes this role worth doing, picking ONE of these facts: ${ROLE_FACTS} ${SOCIAL_JOB} End with one light, easy question about them and social media as a person, not an interview question: for example which page or creator they enjoy following, or what they usually watch or save.`
+            : `Stay on what they just told you: react to that exact detail, and ask ONE small curious question about it if there is something to ask. If they clearly have little to say, or their answer leaves nothing to be curious about, move on now if the note allows. Do not say it fits the role.`,
       speakers: A,
     }),
     followUpHints: [],
-    minCandidateTurns: 2,
-    softTurns: 2,
-    maxCandidateTurns: 3,
+    minCandidateTurns: 3,
+    softTurns: 4,
+    maxCandidateTurns: 4,
     modelAdvance: true,
   },
   {
@@ -105,7 +106,7 @@ export const STEPS: Step[] = [
     goal: "Learn THEIR idea for the post and which exact AI tools and steps they would use. It must all come from them.",
     opener: (v) => ({
       directive:
-        `First bubble: respond to what they just said in one short line (if they asked something, answer it). Second bubble: the brief, complete and easy to understand, starting with 'Let's say we need one Instagram post for Grade' (never 'So we need' or 'We need'): a single image, on "${v.postTopic}". Say the topic in plain words. Then one clear question: how would they make it using AI? Give no ideas, examples, visuals or opinions on the topic.`,
+        `First bubble: a short, natural reaction to what they just said, not a repeat of it and no comment on whether it suits the role (if they asked something, answer it). Second bubble: ease into the work in a few words so it does not feel like a test starting (such as 'Let me show you the kind of thing we do here.'), then the brief, complete and easy to understand, as 'Let's say we need one Instagram post for Grade' (never 'So we need' or 'We need'): a single image, on "${v.postTopic}". Say the topic in plain words. Then one clear question: how would they make it using AI? Give no ideas, examples, visuals or opinions on the topic.`,
       speakers: A,
     }),
     turn: () =>

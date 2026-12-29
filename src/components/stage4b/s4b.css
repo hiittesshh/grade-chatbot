@@ -24,13 +24,6 @@
 .s4b .b-mark { display: flex; align-items: baseline; gap: 10px; color: var(--ink); text-decoration: none; }
 .s4b .b-mark-name { font: 600 19px/1 var(--serif); letter-spacing: -.005em; }
 .s4b .b-mark-sub { font-size: 13px; color: var(--ink-3); padding-left: 10px; border-left: 1px solid var(--line-2); line-height: 1; }
-.s4b .b-steps { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.s4b .b-steps-bar { display: flex; gap: 3px; }
-.s4b .b-steps-bar i { width: 14px; height: 4px; border-radius: 2px; background: #E7E9E5; transition: background .3s; }
-.s4b .b-steps-bar i[data-s="done"] { background: var(--pine-bar); }
-.s4b .b-steps-bar i[data-s="here"] { background: var(--pine); }
-.s4b .b-steps-label { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.s4b .b-steps-label b { color: var(--ink); font-weight: 600; }
 
 /* start page */
 .s4b .b-wrap { width: 100%; max-width: 600px; margin: 0 auto; padding: 36px 20px 60px; }
@@ -110,7 +103,6 @@
 @media (max-width: 640px) {
   .s4b .b-top-in { padding: 0 16px; }
   .s4b .b-mark-sub { display: none; }
-  .s4b .b-steps-label span { display: none; }
   .s4b .b-col { padding: 14px 14px 8px; }
   .s4b .b-dock { padding: 0 12px 8px; }
   .s4b .b-bub { max-width: 88%; }

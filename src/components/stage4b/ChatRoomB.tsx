@@ -75,7 +75,9 @@ function Composer({ value, onChange, onSend, disabled, file, onFile }: {
     const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+    // +2 for the borders; without it the box is always slightly too short and shows a scrollbar.
+    el.style.height = `${Math.min(el.scrollHeight + 2, 140)}px`;
+    el.style.overflowY = el.scrollHeight + 2 > 140 ? "auto" : "hidden";
   }, [value]);
   useEffect(() => { if (!disabled) ref.current?.focus(); }, [disabled]);
 
@@ -282,7 +284,7 @@ export function ChatRoomB({ id }: { id: string }) {
 
   return (
     <div className="b-chat" style={{ display: "flex", flexDirection: "column" }}>
-      <TopBar stepId={stepId} ended={ended} />
+      <TopBar />
       <div ref={listRef} className="b-scroll">
         <div className="b-col">
           <p className="b-day">Today</p>

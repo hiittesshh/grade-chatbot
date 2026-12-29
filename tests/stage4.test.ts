@@ -93,7 +93,7 @@ describe("stage 4 engine", () => {
 
   it("stays in small talk for the first replies, even if the model wants to move on", async () => {
     const s = await engine.startSession("Asha", "a@example.com");
-    await say(s.id, 1, "[[advance]] cool");
+    await say(s.id, 2, "[[advance]] cool");
     expect(stepOf(s.id)).toBe(STEP.welcome);
     await say(s.id, 1, "[[advance]] cool");
     expect(stepOf(s.id)).toBe(STEP.ai_approach);
@@ -126,9 +126,12 @@ describe("stage 4 engine", () => {
     expect(engine.applySpeakers([b("x"), b("y")], ["assistant", "founder"]).map((x) => x.speaker)).toEqual(["assistant", "founder"]);
   });
 
-  it("tells the model the day in India, not UTC", async () => {
-    const { nowInIndia } = await import("@/lib/stage4/prompt");
-    expect(nowInIndia(new Date("2026-12-27T20:00:00Z"))).toMatch(/Monday.*28 December.*1:30/i);
+  it("does not give the model a day or time to force into the greeting", async () => {
+    const { stateNote } = await import("@/lib/stage4/prompt"), { STEPS } = await import("@/lib/stage4/script");
+    const v = { postTopic: "x", financePersona: "fd_uncle", objectionVariant: "A" } as const;
+    const step = STEPS[STEP.welcome];
+    const note = stateNote({ firstName: "Asha", step, next: STEPS[1], mode: "stay", turnsInStep: 1, plan: step.turn!(1, v)! });
+    expect(note).not.toMatch(/monday|tuesday|wednesday|thursday|friday|saturday|sunday|now in india/i);
   });
 
   it("forces advance at maxCandidateTurns", async () => {

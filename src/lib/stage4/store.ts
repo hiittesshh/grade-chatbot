@@ -15,6 +15,10 @@ export type Session = {
   stepIndex: number;
   turnsInStep: number;
   ended: boolean;
+  /** When the time limit runs out (epoch ms); null for chats started before there was a timer. */
+  deadlineAt: number | null;
+  /** The time limit ended this chat, not the candidate or the script. */
+  timedOut: boolean;
   variants: Variants;
 };
 export type Message = {
@@ -62,14 +66,17 @@ function open(): DatabaseSync {
   const scols = (db.prepare("PRAGMA table_info(s4_sessions)").all() as { name: string }[]).map((c) => c.name);
   if (!scols.includes("variants_json")) db.exec("ALTER TABLE s4_sessions ADD COLUMN variants_json TEXT");
   if (!scols.includes("phone")) db.exec("ALTER TABLE s4_sessions ADD COLUMN phone TEXT");
+  if (!scols.includes("deadline_at")) db.exec("ALTER TABLE s4_sessions ADD COLUMN deadline_at INTEGER");
+  if (!scols.includes("timed_out")) db.exec("ALTER TABLE s4_sessions ADD COLUMN timed_out INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("image_path")) db.exec("ALTER TABLE s4_messages ADD COLUMN image_path TEXT");
   return db;
 }
 
-type SessionRow = { id: string; name: string; email: string; phone: string | null; created_at: string; step_index: number; turns_in_step: number; ended: number; variants_json: string | null };
+type SessionRow = { id: string; name: string; email: string; phone: string | null; created_at: string; step_index: number; turns_in_step: number; ended: number; deadline_at: number | null; timed_out: number; variants_json: string | null };
 const toSession = (r: SessionRow): Session => ({
   id: r.id, name: r.name, email: r.email, phone: r.phone ?? null, createdAt: r.created_at,
   stepIndex: r.step_index, turnsInStep: r.turns_in_step, ended: r.ended === 1,
+  deadlineAt: r.deadline_at ?? null, timedOut: r.timed_out === 1,
   variants: r.variants_json ? (JSON.parse(r.variants_json) as Variants) : pickVariants(),
 });
 
@@ -80,7 +87,11 @@ export function createSession(name: string, email: string, variants: Variants = 
   const id = randomBytes(18).toString("base64url");
   const createdAt = new Date().toISOString();
   open().prepare("INSERT INTO s4_sessions (id, name, email, phone, created_at, variants_json) VALUES (?,?,?,?,?,?)").run(id, name, email, phone, createdAt, JSON.stringify(variants));
-  return { id, name, email, phone, createdAt, stepIndex: 0, turnsInStep: 0, ended: false, variants };
+  return { id, name, email, phone, createdAt, stepIndex: 0, turnsInStep: 0, ended: false, deadlineAt: null, timedOut: false, variants };
+}
+
+export function setDeadline(id: string, at: number): void {
+  open().prepare("UPDATE s4_sessions SET deadline_at = ? WHERE id = ?").run(at, id);
 }
 
 export function getSession(id: string): Session | null {
@@ -102,7 +113,7 @@ export function saveTurn(
   sessionId: string,
   candidate: { text: string; imagePath?: string | null; id?: string; stepId: string } | null,
   bubbles: { text: string; speaker: string }[],
-  state: { stepIndex: number; turnsInStep: number; ended: boolean },
+  state: { stepIndex: number; turnsInStep: number; ended: boolean; timedOut?: boolean },
   botStepId: string,
 ): void {
   const d = open();
@@ -114,8 +125,8 @@ export function saveTurn(
     const stamp = () => new Date(t++).toISOString();
     if (candidate) ins.run(candidate.id ?? newId(), sessionId, "candidate", candidate.text, stamp(), "assistant", candidate.imagePath ?? null, candidate.stepId);
     for (const b of bubbles) ins.run(newId(), sessionId, "bot", b.text, stamp(), b.speaker, null, botStepId);
-    d.prepare("UPDATE s4_sessions SET step_index = ?, turns_in_step = ?, ended = ? WHERE id = ?").run(
-      state.stepIndex, state.turnsInStep, state.ended ? 1 : 0, sessionId,
+    d.prepare("UPDATE s4_sessions SET step_index = ?, turns_in_step = ?, ended = ?, timed_out = ? WHERE id = ?").run(
+      state.stepIndex, state.turnsInStep, state.ended ? 1 : 0, state.timedOut ? 1 : 0, sessionId,
     );
     d.exec("COMMIT");
   } catch (e) {

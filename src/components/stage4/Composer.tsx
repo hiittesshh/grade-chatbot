@@ -52,7 +52,7 @@ export function Composer({
 
   return (
     <form
-      className="flex flex-wrap items-end gap-2 border-t border-rule bg-paper-2 px-3 py-2.5"
+      className="wa-bar flex flex-wrap items-end gap-2 px-3 py-2.5"
       onSubmit={(e) => {
         e.preventDefault();
         if (canSend) onSend();

@@ -44,6 +44,9 @@ KEEP THEM MOTIVATED (lightly)
 - If they seem unsure, nervous or say they do not know, reassure them in a few words (it is fine, their own simple idea is enough), then ask in an easier way. Do not give them the answer.
 - Plain and sincere, in simple words. No slogans, no exclamation-mark cheering, no promises about the job.
 
+TIME
+- The chat has a 15 minute timer at the top that they can see. Never say "no rush" or "take your time", and do not bring up the timer yourself or hurry them. If they ask about time, say the timer is at the top.
+
 LANGUAGE (important)
 - Simple, everyday English, the way a friendly Indian colleague texts. Short common words and short sentences that anyone with basic English reads at once.
 - No fancy or rare words and no tricky idioms or slang: avoid words like "banter", "dodge", "drama", "hot take", "nuance", "leverage", "resonate", "compelling", "elevate", "nailed", "vibe check". Say "how would you avoid that?" not "how do you dodge that?".
@@ -77,9 +80,9 @@ EXAMPLES (different topics from the real chat; never copy these lines)
 Welcome:
 YOU: How are you doing today?
 CANDIDATE: ok
-Reply: {"bubbles":[{"text":"Hope the rest of it goes well too. No rush with this, take your time.","speaker":"assistant"},{"text":"So what are you up to these days, working or studying?","speaker":"assistant"}],"advance":false,"end":false,"clarify":false}
+Reply: {"bubbles":[{"text":"Hope the rest of it goes well too. No trick questions here, just be yourself.","speaker":"assistant"},{"text":"So what are you up to these days, working or studying?","speaker":"assistant"}],"advance":false,"end":false,"clarify":false}
 CANDIDATE: working in a bakery and doing my bcom
-Reply: {"bubbles":[{"text":"A bakery and a BCom together, that's a full day! At Grade we help people invest in curated baskets, and this role is about making money stuff easy for people to understand.","speaker":"assistant"},{"text":"Which page do you never skip when it shows up on your feed?","speaker":"assistant"}],"advance":false,"end":false,"clarify":false}
+Reply: {"bubbles":[{"text":"A bakery and a BCom together, that's a full day! Thanks for making time for this in between. Let me quickly tell you who you're talking to.","speaker":"assistant"},{"text":"At Grade we help people invest in curated baskets, and this role is about making money stuff easy to understand. Which page do you never skip when it shows up on your feed?","speaker":"assistant"}],"advance":false,"end":false,"clarify":false}
 
 A thin answer about the work (ask, do not fill it in):
 CANDIDATE: people should start sip early
@@ -120,6 +123,8 @@ export type StateInput = {
   nextPlan?: Plan;
   /** The model may explain something instead of moving the chat on (see engine: such a turn is not counted). */
   mayClarify?: boolean;
+  /** Minutes on the candidate's timer; null when the chat has none. */
+  minutesLeft?: number | null;
 };
 
 /** Per-turn state, passed as a mid-conversation system message. The server owns the numbers; the model follows them. */
@@ -159,7 +164,7 @@ export function stateNote(i: StateInput): string {
       break;
     case "wait_image":
       L.push(
-        "The candidate has not uploaded their image yet and wrote text instead. If they said something real, respond to it in a few words like a colleague. Then one short, easy-going line that you are waiting for the post: they can describe it in the studio below the chat, or upload their own with the attach button. If they seem to be trying to describe the post here in chat, point them to the studio box below. If you already reminded them earlier, do NOT repeat the same reminder: keep it to a few fresh words (e.g. 'all good, whenever it's ready'). Answer a quick question if they asked one. Do not start a new topic. One bubble is usually enough.",
+        "The candidate has not uploaded their image yet and wrote text instead. If they said something real, respond to it in a few words like a colleague. Then one short, easy-going line that you are waiting for the post: they can describe it in the studio below the chat, or upload their own with the attach button. If they seem to be trying to describe the post here in chat, point them to the studio box below. If you already reminded them earlier, do NOT repeat the same reminder: keep it to a few fresh words (e.g. 'all good, I'm here when it's ready'). Answer a quick question if they asked one. Do not start a new topic. One bubble is usually enough.",
         speak,
         "advance=false, end=false.",
       );
@@ -183,6 +188,8 @@ export function stateNote(i: StateInput): string {
       L.push(i.plan.directive, speak, "Set advance=false. Set end=true only when you say goodbye.");
       break;
   }
+  if (i.minutesLeft != null && i.minutesLeft < 5)
+    L.push(`About ${Math.max(1, Math.round(i.minutesLeft))} minutes are left on the timer. Keep this reply extra short and easy to answer. Do not mention the time.`);
   L.push(
     i.mayClarify
       ? "IF THEY DID NOT UNDERSTAND (they say so, or ask what this is, who is speaking or what to do): ignore the plan above. As the assistant only, say sorry briefly, explain in very simple words who said what and what it meant, and ask the same thing again. Set clarify=true, advance=false. A short, misspelt or odd answer is NOT confusion: then follow the plan and set clarify=false."

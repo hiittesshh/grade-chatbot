@@ -112,7 +112,7 @@ describe("public session API privacy", () => {
     const { GET } = await import("@/app/api/s4/sessions/[id]/route");
     const res = await GET(new Request("http://x"), { params: Promise.resolve({ id: studioSid }) });
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(["ended", "messages", "name"]);
+    expect(Object.keys(body).sort()).toEqual(["ended", "messages", "name", "remainingMs"]);
     expect(JSON.stringify(body)).not.toMatch(/variants|postTopic|financePersona|objectionVariant|Topic X/);
   });
   it("studio list mode returns no html or prompts", async () => {

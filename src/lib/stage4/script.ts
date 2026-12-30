@@ -29,6 +29,8 @@ export type Step = {
   maxCandidateTurns: number;
   /** After this many candidate replies the note nudges the model to move on (it still may stay up to maxCandidateTurns). */
   softTurns?: number;
+  /** With fewer than belowMin minutes on the timer, this step takes at most maxTurns replies. */
+  late?: { belowMin: number; maxTurns: number };
   modelAdvance?: boolean;
   /** The model may not move on before this many candidate replies (default 1). */
   minCandidateTurns?: number;
@@ -88,9 +90,9 @@ export const STEPS: Step[] = [
     turn: (n) => ({
       directive:
         n === 1
-          ? "Still just saying hello. Answer how they are in a few warm, ordinary words (if they asked how you are, answer). If they had a bad day, be kind about it first. Put them at ease in a few words: no rush, take your time. Do not claim it is 'just a chat', because later parts are assessed. Then one easy getting-to-know-you question anyone can answer: what they are up to these days, working or studying? Do NOT mention the role, Grade, social media skills or 'what got you interested' yet."
+          ? "Still just saying hello. Answer how they are in a few warm, ordinary words (if they asked how you are, answer). If they had a bad day, be kind about it first. Put them at ease in a few words: no trick questions, just be yourself. Do not claim it is 'just a chat', because later parts are assessed. Then one easy getting-to-know-you question anyone can answer: what they are up to these days, working or studying? Do NOT mention the role, Grade, social media skills or 'what got you interested' yet."
           : n === 2
-            ? `React to what they told you about themselves like a curious person. Then, like you would tell a friend, say in one or two short lines what Grade is (${ABOUT_GRADE}) and what makes this role worth doing, picking ONE of these facts: ${ROLE_FACTS} ${SOCIAL_JOB} End with one light, easy question about them and social media as a person, not an interview question: for example which page or creator they enjoy following, or what they usually watch or save.`
+            ? `Two bubbles with a clear bridge between them; never jump from their life straight to Grade. Bubble 1 is ONLY about them: react to what they told you like a curious, kind person, and end it with a short bridge to the next bubble (such as 'thanks for making time for this in between. Let me tell you a little about us.'). Grade's work and the role must not be described in bubble 1. Bubble 2: like you would tell a friend, one short line on what Grade is (${ABOUT_GRADE}) and what makes this role worth doing, picking ONE of these facts: ${ROLE_FACTS} ${SOCIAL_JOB} End bubble 2 with one light, easy question about them and social media as a person, not an interview question: for example which page or creator they enjoy following, or what they usually watch or save.`
             : `Stay on what they just told you: react to that exact detail, and ask ONE small curious question about it if there is something to ask. If they clearly have little to say, or their answer leaves nothing to be curious about, move on now if the note allows. Do not say it fits the role.`,
       speakers: A,
     }),
@@ -98,6 +100,7 @@ export const STEPS: Step[] = [
     minCandidateTurns: 3,
     softTurns: 4,
     maxCandidateTurns: 4,
+    late: { belowMin: 12, maxTurns: 3 },
     modelAdvance: true,
   },
   {
@@ -120,6 +123,7 @@ export const STEPS: Step[] = [
     ],
     softTurns: 3,
     maxCandidateTurns: 4,
+    late: { belowMin: 10, maxTurns: 2 },
     modelAdvance: true,
   },
   {
@@ -144,6 +148,7 @@ export const STEPS: Step[] = [
     ],
     maxCandidateTurns: 3,
     softTurns: 2,
+    late: { belowMin: 9, maxTurns: 1 },
     modelAdvance: true,
   },
   {
@@ -151,7 +156,7 @@ export const STEPS: Step[] = [
     summary: "Okay, enough theory: ask them to actually make the post, either right here in the post studio (the easy default) or with their own tools and upload it. Wait for the image.",
     goal: "Get a real post image from them (built in the studio or uploaded) and learn the thinking behind it.",
     opener: (v) => ({
-      directive: `Move on simply ('okay, let's make it now'). Bubble 1: a few motivating words (this is the fun part, their own idea becomes a real post), then ask them to make that post (on ${v.postTopic}): ONE image, square or 4:5, with their name or Instagram handle on it. Bubble 2: the easiest way is the studio below. It designs only what they write, so they should mention the headline, text, picture and colours. It will be a basic design, with up to 2 changes. Or they can upload their own within 10 minutes. Each bubble under 220 characters. No question, and no ideas from you for the post.`,
+      directive: `Move on simply ('okay, let's make it now'). Bubble 1: a few motivating words (this is the fun part, their own idea becomes a real post), then ask them to make that post (on ${v.postTopic}): ONE image, square or 4:5, with their name or Instagram handle on it. Bubble 2: the easiest way is the studio below. It designs only what they write, so they should mention the headline, text, picture and colours. It will be a basic design, with up to 2 changes. Or they can upload their own, before the timer at the top runs out. Each bubble under 220 characters. No question, and no ideas from you for the post.`,
       speakers: A,
     }),
     followUpHints: [],
@@ -178,6 +183,7 @@ export const STEPS: Step[] = [
     }),
     followUpHints: [],
     maxCandidateTurns: 3,
+    late: { belowMin: 4, maxTurns: 2 },
   },
   {
     id: "objections",

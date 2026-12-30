@@ -5,6 +5,7 @@ import { S4Error, takeTurn, type TurnResult } from "./engine";
 import { STUDIO_MAX_DRAFTS, STUDIO_MAX_PROMPT, STUDIO_TAG } from "./studio-shared";
 import { addDraft, getDraft, getSession, listDrafts, listMessages, newId, type StudioDraft } from "./store";
 import { STEPS } from "./script";
+import { GRACE_MS } from "./time-limit";
 import { DATA_DIR } from "../db";
 
 export { STUDIO_MAX_DRAFTS, STUDIO_MAX_PROMPT, STUDIO_TAG };
@@ -221,7 +222,7 @@ export const draftUrl = (sessionId: string, draftId: string) => `/api/s4/session
 function checkSession(sessionId: string) {
   const session = getSession(sessionId);
   if (!session) throw new StudioError("not_found", "No such chat");
-  if (session.ended) throw new StudioError("ended", "This chat has ended");
+  if (session.ended || (session.deadlineAt !== null && Date.now() > session.deadlineAt + GRACE_MS)) throw new StudioError("ended", "This chat has ended");
   if (STEPS[session.stepIndex]?.id !== "make_post") throw new StudioError("wrong_step", "The post studio opens when it is time to make the post.");
   if (listMessages(sessionId).some((m) => m.role === "candidate" && m.imagePath)) throw new StudioError("wrong_step", "Your post is already in.");
   return session;

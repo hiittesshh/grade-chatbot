@@ -3,7 +3,7 @@ import { S4Error, takeTurn } from "@/lib/stage4/engine";
 import { MAX_IMAGE_BYTES, sniffImage } from "@/lib/stage4/images";
 
 const jsonBody = z.object({ text: z.string() });
-const STATUS = { not_found: 404, ended: 409, empty: 400, too_long: 413, busy: 429, bad_image: 415 } as const;
+const STATUS = { not_found: 404, ended: 409, empty: 400, too_long: 413, busy: 429, bad_image: 415, time_up: 409 } as const;
 
 /** Accepts JSON {text} or multipart/form-data with `text` and an optional `image` file (PNG/JPEG/WebP, max 8 MB). */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

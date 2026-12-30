@@ -34,7 +34,7 @@ export default async function Stage4DetailPage({ params }: { params: Promise<{ i
         </div>
         <dl className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Fact k="Started" v={fmtDateTime(d.startedAt)} />
-          <Fact k="Ended" v={d.endedAt ? fmtDateTime(d.endedAt) : `In progress (at ${d.stepLabel})`} />
+          <Fact k="Ended" v={d.endedAt ? `${fmtDateTime(d.endedAt)}${d.timedOut ? ` (time ran out at ${d.stepLabel})` : ""}` : `In progress (at ${d.stepLabel})`} />
           <Fact k="Duration" v={fmtDuration(d.durationMs / 1000)} />
           {d.variants.map((v) => <Fact key={v.label} k={v.label} v={v.value} />)}
         </dl>

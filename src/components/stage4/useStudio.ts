@@ -6,7 +6,7 @@ import { STUDIO_MAX_DRAFTS } from "@/lib/stage4/studio-shared";
 export type StudioDraftView = { draftId: string; n: number; imageUrl: string };
 type Listed = { drafts: StudioDraftView[]; remaining: number };
 
-/** Shared by /s4 and /s4b: loads existing drafts, designs new ones, tracks the selected draft. Styling lives in each UI. */
+/** Loads existing drafts, designs new ones, tracks the selected draft. Styling lives in each UI. */
 export function useStudio(sessionId: string, active: boolean) {
   const [drafts, setDrafts] = useState<StudioDraftView[]>([]);
   const [remaining, setRemaining] = useState(STUDIO_MAX_DRAFTS);

@@ -74,7 +74,7 @@ export function loadScoringInput(sessionId: string): ScoringInput | null {
         post: postKind !== "none",
       },
       candidateTexts: [...cand.map((m) => m.text), ...drafts.map((d) => d.prompt)],
-      finished: session.ended,
+      finished: session.ended && !session.timedOut,
       postKind,
     },
   };
@@ -132,7 +132,7 @@ export function buildScoringPrompt(input: ScoringInput): string {
   out.push(
     "<session>",
     `Candidate name: ${session.name}`,
-    `Chat finished: ${session.ended ? "yes" : "no (the candidate stopped part-way)"}`,
+    `Chat finished: ${session.timedOut ? "no (the 15 minute limit ran out; do not mark them down for parts they did not reach)" : session.ended ? "yes" : "no (the candidate stopped part-way)"}`,
     `Post topic assigned: ${v.postTopic}`,
     `Finance persona: ${v.financePersona === "fd_uncle" ? "an FD-loving uncle" : "Rohan, 24, a nephew about to put his savings into F&O"}`,
     `Objection variant: ${v.objectionVariant} (${v.objectionVariant === "A" ? "Compliance is right, the Founder is wrong" : "Compliance is over-cautious, the Founder is right"})`,

@@ -71,7 +71,7 @@ export type StepGroup = { stepId: string | null; label: string; messages: Detail
 
 export type Detail = {
   id: string; name: string; email: string; phone: string | null; startedAt: string; endedAt: string | null; lastActivityAt: string; durationMs: number;
-  finished: boolean; stepLabel: string; variants: { label: string; value: string }[];
+  finished: boolean; timedOut: boolean; stepLabel: string; variants: { label: string; value: string }[];
   groups: StepGroup[];
   post: { kind: PostKind; imageUrl: string | null; submittedDraftN: number | null; drafts: DetailDraft[] };
   facts: { perStep: { stepId: string; label: string; total: number; candidate: number }[]; totalMessages: number; candidateMessages: number; avgReplyChars: number };
@@ -123,7 +123,7 @@ export function buildDetail(session: Session, messages: Message[], drafts: Studi
   const durationMs = Math.max(0, Date.parse(last) - Date.parse(session.createdAt));
   return {
     id: session.id, name: session.name, email: session.email, phone: session.phone, startedAt: session.createdAt, endedAt: session.ended ? last : null,
-    lastActivityAt: last, durationMs, finished: session.ended, stepLabel: stepLabel(currentStepId(session)),
+    lastActivityAt: last, durationMs, finished: session.ended, timedOut: session.timedOut, stepLabel: stepLabel(currentStepId(session)),
     variants: variantLines(session.variants), groups,
     post: {
       kind: kind === "none" ? "none" : finalKind,
@@ -145,7 +145,7 @@ export function getDetail(id: string): Detail | null {
 
 /** Plain text for pasting into notes. */
 export function transcriptText(d: Detail): string {
-  const lines = [`${d.name} <${d.email}>${d.phone ? `, +91 ${d.phone}` : ""}`, `Started ${d.startedAt}${d.endedAt ? `, ended ${d.endedAt}` : " (in progress)"}`];
+  const lines = [`${d.name} <${d.email}>${d.phone ? `, +91 ${d.phone}` : ""}`, `Started ${d.startedAt}${d.endedAt ? `, ended ${d.endedAt}${d.timedOut ? ` (time ran out at ${d.stepLabel})` : ""}` : " (in progress)"}`];
   for (const v of d.variants) lines.push(`${v.label}: ${v.value}`);
   for (const g of d.groups) {
     lines.push("", `== ${g.label} ==`);

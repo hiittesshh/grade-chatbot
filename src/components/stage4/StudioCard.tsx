@@ -6,7 +6,7 @@ import type { useStudio } from "./useStudio";
 
 type Studio = ReturnType<typeof useStudio>;
 
-/** Classic /s4 look: a chat-style card in the paper tones. */
+/** A plain white card in the chat, in the same ink and small radii as the rest of /s4. */
 export function StudioCard({ studio, disabled, onUse, onUpload }: { studio: Studio; disabled: boolean; onUse: (d: { draftId: string; imageUrl: string }) => void; onUpload: () => void }) {
   const [text, setText] = useState("");
   const { drafts, current, designing, remaining, error } = studio;
@@ -20,13 +20,13 @@ export function StudioCard({ studio, disabled, onUse, onUpload }: { studio: Stud
   }
 
   return (
-    <section aria-label="Post studio" className="mt-3 rounded-2xl border border-rule bg-paper p-3 shadow-card">
+    <section aria-label="Post studio" className="mt-3 rounded-lg border border-[#dedfdc] bg-white p-4">
       <p className="text-md font-semibold text-ink">{first ? "Describe your post" : `Draft ${current?.n ?? drafts.length} of ${drafts.length + remaining}`}</p>
       {first && <p className="mt-0.5 text-sm text-ink-2">Write the headline, the text, the picture and the colours you want. I design only what you write, nothing extra. It takes up to 30 seconds.</p>}
 
       {current && (
         <div className="mt-2">
-          <div className={`relative overflow-hidden rounded-xl border border-rule bg-paper-3 ${designing ? "opacity-50" : ""}`}>
+          <div className={`relative overflow-hidden rounded-md border border-rule bg-paper-3 ${designing ? "opacity-50" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={current.imageUrl} alt={`Draft ${current.n} of your post`} className="mx-auto block max-h-[60dvh] w-auto max-w-full" />
           </div>
@@ -34,7 +34,7 @@ export function StudioCard({ studio, disabled, onUse, onUpload }: { studio: Stud
             <div className="mt-2 flex gap-1.5" role="group" aria-label="Your drafts">
               {drafts.map((d, i) => (
                 <button key={d.draftId} type="button" onClick={() => studio.setSelected(i)} aria-pressed={i === studio.selected} aria-label={`Show draft ${d.n}`}
-                  className={`size-8 rounded-full border text-xs font-semibold ${i === studio.selected ? "border-ink bg-ink text-paper" : "border-rule text-ink-2"}`}>
+                  className={`size-8 rounded-md border text-xs font-semibold ${i === studio.selected ? "border-ink bg-ink text-paper" : "border-rule text-ink-2"}`}>
                   {d.n}
                 </button>
               ))}
@@ -52,8 +52,8 @@ export function StudioCard({ studio, disabled, onUse, onUpload }: { studio: Stud
           <textarea id="s4-studio" rows={2} value={text} maxLength={STUDIO_MAX_PROMPT} disabled={locked} onChange={(e) => setText(e.target.value)}
             placeholder={first ? "e.g. SIP vs FD, a big 12% number, dark green" : "e.g. make the 6% bigger"}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void go(); } }}
-            className="max-h-32 min-h-10 flex-1 resize-none rounded-xl border border-rule bg-paper px-3 py-2 text-md leading-5 text-ink placeholder:text-muted focus:border-ink focus:outline-none disabled:opacity-60" />
-          <button type="submit" disabled={!canSend} className="h-10 flex-none rounded-full bg-accent px-4 text-sm font-semibold text-accent-ink hover:bg-accent-2 disabled:opacity-40">
+            className="max-h-32 min-h-10 flex-1 resize-none rounded-md border border-rule bg-paper px-3 py-2 text-md leading-5 text-ink placeholder:text-muted focus:border-ink focus:outline-none disabled:opacity-60" />
+          <button type="submit" disabled={!canSend} className="h-10 flex-none rounded-md bg-[#1b1b1e] px-4 text-sm font-semibold text-white hover:bg-[#35353a] disabled:opacity-40">
             {first ? "Design it" : "Change it"}
           </button>
         </form>
@@ -63,7 +63,7 @@ export function StudioCard({ studio, disabled, onUse, onUpload }: { studio: Stud
 
       <div className="mt-3 flex items-center justify-between gap-3">
         {current ? (
-          <button type="button" disabled={locked} onClick={() => onUse(current)} className="h-10 rounded-full bg-ink px-5 text-sm font-semibold text-paper disabled:opacity-40">
+          <button type="button" disabled={locked} onClick={() => onUse(current)} className="h-10 rounded-md bg-ink px-5 text-sm font-semibold text-paper disabled:opacity-40">
             Use this one
           </button>
         ) : <span />}

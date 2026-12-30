@@ -5,7 +5,7 @@
  * Newsreader is for page titles and big numerals only; everything else is Instrument Sans.
  *
  * It re-points the same token names the Tailwind utilities already use, so most screens change with no markup edit.
- * The classic /s4 chat is outside both scopes and keeps tokens.css untouched.
+ * The /s4 chat is outside both scopes and keeps tokens.css untouched.
  * Rules here are unlayered on purpose: they win over the recipes in globals.css (@layer components).
  *
  *   8600 token      -> role here

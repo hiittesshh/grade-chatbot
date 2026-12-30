@@ -4,7 +4,8 @@ import { DEFAULT_SPEAKER } from "./speakers";
 import { buildSystemPrompt, HICCUP_BUBBLE, stateNote, TOO_LONG_NOTE, type Mode } from "./prompt";
 import { STEPS, type Plan } from "./script";
 import { scheduleAutoScore } from "./scoring";
-import { createSession, getSession, listMessages, newId, saveTurn, type Session } from "./store";
+import { createSession, getSession, listMessages, newId, saveTurn, setDeadline, type Session } from "./store";
+import { GRACE_MS, TIME_LIMIT_MS } from "./time-limit";
 
 export const MAX_BUBBLE_CHARS = 220;
 export const MAX_SENTENCES = 3;
@@ -16,7 +17,7 @@ export const MAX_CANDIDATE_CHARS = 1500;
 export type TurnResult = { bubbles: BotBubble[]; ended: boolean; hiccup?: boolean; messageId?: string; imageUrl?: string };
 
 export class S4Error extends Error {
-  constructor(readonly code: "not_found" | "ended" | "empty" | "too_long" | "busy" | "bad_image", message: string) {
+  constructor(readonly code: "not_found" | "ended" | "empty" | "too_long" | "busy" | "bad_image" | "time_up", message: string) {
     super(message);
   }
 }
@@ -130,7 +131,10 @@ export async function guard(reply: AiReply, retry: () => Promise<AiReply>): Prom
 
 const locks = ((globalThis as { __s4Locks?: Set<string> }).__s4Locks ??= new Set<string>());
 
-const firstName = (s: Session) => s.name.trim().split(/\s+/)[0] || "there";
+/** Chats with a reply in progress (the timer waits for it). */
+export const chatLocks: ReadonlySet<string> = locks;
+
+export const firstName = (s: Session) => s.name.trim().split(/\s+/)[0] || "there";
 
 function history(sessionId: string): ChatTurn[] {
   return listMessages(sessionId).map((m) => ({ role: m.role, text: m.text, speaker: m.speaker, image: loadChatImage(m.imagePath) }));
@@ -151,6 +155,15 @@ type Decision = {
   modelMayAdvance: boolean;
   turnsAfter: number;
 };
+
+const minutesLeft = (s: Session): number | null => (s.deadlineAt === null ? null : Math.max(0, s.deadlineAt - Date.now()) / 60_000);
+
+/** When a step is running late, it gets fewer replies, so the candidate still reaches the parts after it. */
+export function turnLimit(session: Session): number {
+  const cur = STEPS[session.stepIndex];
+  const left = minutesLeft(session);
+  return cur.late && left !== null && left < cur.late.belowMin ? Math.min(cur.maxCandidateTurns, cur.late.maxTurns) : cur.maxCandidateTurns;
+}
 
 /** The server decides what this reply is for. The model only writes it. */
 export function decide(session: Session, hasImageNow: boolean, hasImageEver: boolean): Decision {
@@ -175,7 +188,7 @@ export function decide(session: Session, hasImageNow: boolean, hasImageEver: boo
     const plan = cur.turn?.(turns, v) ?? DEFAULT_PLAN;
     return { mode: "final", plan, forced: last, modelMayAdvance: false, turnsAfter: turns };
   }
-  if (turns >= cur.maxCandidateTurns && nextPlan) {
+  if (turns >= turnLimit(session) && nextPlan) {
     return { mode: "advance", plan: nextPlan, forced: true, modelMayAdvance: true, turnsAfter: turns };
   }
   return {
@@ -224,6 +237,7 @@ async function reply(
     plan: opening ? cur.opener(v) : d.plan,
     nextPlan: next?.opener(v),
     mayClarify: opts?.mayClarify,
+    minutesLeft: minutesLeft(session),
   });
   const base = { system: buildSystemPrompt(), history: hist, stateNote: note, firstName: firstName(session) };
   const first = await generateReply(base);
@@ -240,12 +254,13 @@ export async function startSession(name: string, email: string, phone: string | 
   } catch (e) {
     if (!(e instanceof S4AiError)) throw e;
     r = {
-      bubbles: [`Hey ${firstName(s)}! I'm Grade Capital's AI teammate on the hiring side. We're a fintech company that lets people invest in curated baskets.`, "Happy you applied for the Social Presence Officer role. Our social team's job is to make finance feel simple and human. How's your day going?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
+      bubbles: [`Hi ${firstName(s)}, welcome! I'm Grade Capital's AI teammate on the hiring side.`, "How are you doing today?"].map((text) => ({ text, speaker: DEFAULT_SPEAKER })),
       advance: false,
       end: false,
     };
   }
   saveTurn(s.id, null, applySpeakers(r.bubbles, plan.speakers), { stepIndex: 0, turnsInStep: 0, ended: false }, STEPS[0].id);
+  setDeadline(s.id, Date.now() + TIME_LIMIT_MS); // starts once the greeting is ready, not while it is being written
   return getSession(s.id)!;
 }
 
@@ -261,6 +276,7 @@ export async function takeTurn(
   const session = getSession(sessionId);
   if (!session) throw new S4Error("not_found", "No such chat");
   if (session.ended) throw new S4Error("ended", "This chat has ended");
+  if (session.deadlineAt !== null && Date.now() > session.deadlineAt + GRACE_MS) throw new S4Error("time_up", "Time is up for this chat");
   if (locks.has(sessionId)) throw new S4Error("busy", "Still replying to your last message");
 
   locks.add(sessionId);

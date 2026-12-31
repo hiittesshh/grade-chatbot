@@ -36,9 +36,9 @@ export function RoleSide() {
 /** Right of the chat: the candidate's own post, once they make it. */
 export function PostSide({ imageUrl, making, over }: { imageUrl?: string; making: boolean; over: boolean }) {
   const text = imageUrl
-    ? over || !making ? "The post you made for this assessment." : "Your latest draft."
+    ? "The post you made for this assessment."
     : over ? "No post was made in this chat."
-    : making ? "Describe it in the studio, or upload your own."
+    : making ? "Make it in your own tool, then upload it in the chat."
     : "You\u2019ll make one later in the chat. It will appear here.";
   return (
     <aside className="chatroom__side chatroom__side--post" aria-label="Your post">

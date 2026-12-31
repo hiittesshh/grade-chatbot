@@ -64,7 +64,7 @@ export default async function Stage4DetailPage({ params }: { params: Promise<{ i
                       {m.text}
                       {m.imageUrl && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={m.imageUrl} alt="Candidate upload" loading="lazy" className="mt-2 max-h-80 w-auto rounded-lg border border-line" />
+                        <img src={m.imageUrl} alt={m.imageLabel} loading="lazy" className="mt-2 max-h-80 w-auto rounded-lg border border-line" />
                       )}
                     </div>
                   </li>
@@ -81,6 +81,20 @@ export default async function Stage4DetailPage({ params }: { params: Promise<{ i
             {d.post.imageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={d.post.imageUrl} alt="Final post" className="mt-3 w-full rounded-lg border border-line" />
+            )}
+            {d.post.kind === "uploaded" && (
+              <div className="mt-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-3">Prompt they used</h3>
+                {!d.post.prompt && <p className="mt-2 text-sm text-ink-2">Not shared.</p>}
+                {d.post.prompt?.text && <p className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-ink">{d.post.prompt.text}</p>}
+                {d.post.prompt?.imageUrl && (
+                  <a href={d.post.prompt.imageUrl} target="_blank" rel="noreferrer" className="mt-2 block">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={d.post.prompt.imageUrl} alt="Screenshot of their prompt" loading="lazy" className="w-full rounded-lg border border-line" />
+                    <span className="mt-1 block text-xs text-ink-3">Open the screenshot full size</span>
+                  </a>
+                )}
+              </div>
             )}
             {d.post.drafts.length > 0 && (
               <div className="mt-4">

@@ -110,6 +110,7 @@
       const card = $$(".card").find(c => c.dataset.key === key);
       const panel = $("[data-panel]");
       const prev = card ? card.dataset.status : (panel ? panel.dataset.status : "review");
+      const wasAuto = (card || panel || document.body).hasAttribute("data-auto");   // rejected by the score rule
       const next = prev === status ? null : status;          // pressing the active choice clears it
       const name = card ? $(".name", card).textContent : ($("#panel-name") || {}).textContent;
       // Pressing the active choice again would clear it: ask first, so a stray second click changes nothing.
@@ -122,8 +123,8 @@
         this.apply(key, next, res.counts);
         const back = prev === "review" ? null : prev;      // undo restores exactly the previous state
         toast(`${name} ${LABEL[next]}.`, async () => {
-          const r2 = await post("/api/decision", { key, status: back });
-          this.apply(key, back, r2.counts);
+          const r2 = await post("/api/decision", wasAuto ? { key, auto: true } : { key, status: back });
+          this.apply(key, r2.status, r2.counts, r2.auto);
         });
       } catch (err) {
         toast(err.message);
@@ -132,13 +133,15 @@
         btns.forEach(b => (b.disabled = false));
       }
     },
-    apply(key, status, counts) {
+    apply(key, status, counts, auto) {
       const st = status || "review";
       const targets = $$(".card").filter(c => c.dataset.key === key);
       const panel = $("[data-panel]");
       if (panel && panel.dataset.key === key) targets.push(panel);
       targets.forEach(t => {
         t.dataset.status = st;
+        t.toggleAttribute("data-auto", !!auto);
+        $$("[data-auto-note]", t).forEach(n => (n.hidden = !auto));
         $$("[data-decide]", t).forEach(b => {
           const on = b.dataset.decide === status;
           b.setAttribute("aria-pressed", String(on));

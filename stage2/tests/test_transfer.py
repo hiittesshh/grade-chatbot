@@ -261,6 +261,18 @@ def test_import_keeps_hr_decisions_notes_and_emails_made_on_the_server(server, b
     c.close()
 
 
+def test_import_keeps_someone_hr_sent_back_to_review(server, bundle):
+    """HR overruled the score rule: the import must not reject that person again."""
+    c = db.connect(server / "data" / "hiring.db")
+    c.execute("INSERT INTO candidates (key, email, name) VALUES ('meera.pillai@example.com','meera.pillai@example.com','Meera')")
+    db.set_decision(c, "meera.pillai@example.com", None)
+    c.close()
+    assert post(client(), bundle).status_code == 303
+    c = db.connect(server / "data" / "hiring.db")
+    assert c.execute("SELECT by_hr FROM decisions WHERE candidate_key='meera.pillai@example.com'").fetchone()[0] == 1
+    c.close()
+
+
 def test_keep_hr_work_without_a_server_db_is_a_no_op(tmp_path, bundle):
     assert transfer.keep_hr_work(tmp_path / "missing.db", tmp_path / "x.db") == {"decisions": 0, "emails": 0}
 

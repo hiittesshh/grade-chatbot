@@ -1,6 +1,7 @@
 /** Pure data helpers for the HR view of Stage 4 chats (no auth, no React). */
 import { STEPS, type Variants } from "./script";
 import { speakerInfo } from "./speakers";
+import { isPost, isPromptShot, postState } from "./post-step";
 import { STUDIO_TAG } from "./studio-shared";
 import { getSession, listDrafts, listMessages, listSessionSummaries, type Message, type Session, type SessionSummary, type StudioDraft } from "./store";
 
@@ -64,7 +65,7 @@ export function listRows(opts: { q?: string; status?: "in_progress" | "finished"
 
 export type DetailMessage = {
   id: string; role: "bot" | "candidate"; text: string; createdAt: string; speakerId: string; speakerName: string; speakerColor: string;
-  speakerInitial: string; stepId: string | null; imageUrl: string | null;
+  speakerInitial: string; stepId: string | null; imageUrl: string | null; imageLabel: string;
 };
 export type DetailDraft = { id: string; n: number; prompt: string; createdAt: string; imageUrl: string; submitted: boolean };
 export type StepGroup = { stepId: string | null; label: string; messages: DetailMessage[] };
@@ -73,7 +74,7 @@ export type Detail = {
   id: string; name: string; email: string; phone: string | null; startedAt: string; endedAt: string | null; lastActivityAt: string; durationMs: number;
   finished: boolean; timedOut: boolean; stepLabel: string; variants: { label: string; value: string }[];
   groups: StepGroup[];
-  post: { kind: PostKind; imageUrl: string | null; submittedDraftN: number | null; drafts: DetailDraft[] };
+  post: { kind: PostKind; imageUrl: string | null; submittedDraftN: number | null; drafts: DetailDraft[]; prompt: { text: string; imageUrl: string | null } | null };
   facts: { perStep: { stepId: string; label: string; total: number; candidate: number }[]; totalMessages: number; candidateMessages: number; avgReplyChars: number };
 };
 
@@ -83,9 +84,9 @@ export function submittedDraftN(text: string | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Studio prompt trail is stored in the message after the tag; for display of replies it is not an average-worthy "reply". */
+/** Prompts (the old studio trail, or the one shared with a screenshot) are not replies, so they stay out of the average. */
 function replyText(m: Message): string {
-  return m.text.startsWith(STUDIO_TAG) ? "" : m.text;
+  return m.text.startsWith(STUDIO_TAG) || isPromptShot(m) ? "" : m.text;
 }
 
 export function buildDetail(session: Session, messages: Message[], drafts: StudioDraft[]): Detail {
@@ -97,6 +98,7 @@ export function buildDetail(session: Session, messages: Message[], drafts: Studi
       speakerId: m.role === "candidate" ? "candidate" : sp.id, speakerName: m.role === "candidate" ? session.name : sp.name,
       speakerColor: m.role === "candidate" ? "#4a5568" : sp.color, speakerInitial: m.role === "candidate" ? (session.name[0] ?? "C").toUpperCase() : sp.initial,
       stepId: m.stepId, imageUrl: m.imagePath ? `${base}/image/${m.id}` : null,
+      imageLabel: isPromptShot(m) ? "Screenshot of their prompt" : "Candidate upload",
     };
   });
   const groups: StepGroup[] = [];
@@ -105,7 +107,8 @@ export function buildDetail(session: Session, messages: Message[], drafts: Studi
     if (last && last.stepId === m.stepId) last.messages.push(m);
     else groups.push({ stepId: m.stepId, label: stepLabel(m.stepId), messages: [m] });
   }
-  const imageMsgs = messages.filter((m) => m.role === "candidate" && m.imagePath);
+  const imageMsgs = messages.filter(isPost);
+  const made = postState(messages);
   // The latest image is the post HR should judge; earlier ones are replaced uploads.
   const final = imageMsgs[imageMsgs.length - 1] ?? null;
   const kind = postKind(imageMsgs.length, imageMsgs[0]?.text ?? null);
@@ -129,6 +132,7 @@ export function buildDetail(session: Session, messages: Message[], drafts: Studi
       kind: kind === "none" ? "none" : finalKind,
       imageUrl: final ? `${base}/image/${final.id}` : null,
       submittedDraftN: subN,
+      prompt: made.promptText || made.promptShot ? { text: made.promptText, imageUrl: made.promptShot ? `${base}/image/${made.promptShot.id}` : null } : null,
       drafts: drafts.map((d) => ({ id: d.id, n: d.n, prompt: d.prompt, createdAt: d.createdAt, imageUrl: `${base}/draft/${d.id}`, submitted: d.n === subN })),
     },
     facts: {
@@ -149,7 +153,7 @@ export function transcriptText(d: Detail): string {
   for (const v of d.variants) lines.push(`${v.label}: ${v.value}`);
   for (const g of d.groups) {
     lines.push("", `== ${g.label} ==`);
-    for (const m of g.messages) lines.push(`[${m.createdAt.slice(11, 16)}] ${m.speakerName}: ${m.text}${m.imageUrl ? " [image]" : ""}`);
+    for (const m of g.messages) lines.push(`[${m.createdAt.slice(11, 16)}] ${m.speakerName}: ${m.text}${m.imageUrl ? ` [${m.imageLabel.toLowerCase()}]` : ""}`);
   }
   return lines.join("\n");
 }

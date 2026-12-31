@@ -234,11 +234,17 @@ def keep_hr_work(server_db: Path, new_db: Path) -> dict:
             return kept
         present = {r[0] for r in dst.execute("SELECT key FROM candidates")}
         if has(src, "decisions"):
-            for key, status, note, at in src.execute("SELECT candidate_key, status, note, decided_at FROM decisions"):
-                if key in present and (status is not None or (note or "").strip()):
-                    dst.execute("""INSERT INTO decisions (candidate_key, status, note, decided_at) VALUES (?,?,?,?)
+            db.add_by_hr(dst)
+            # Older databases have no by_hr: there, a status means HR decided. by_hr without a status means HR sent an
+            # auto-rejected candidate back to review, which has to survive the import too.
+            old = "by_hr" not in {r[1] for r in src.execute("PRAGMA table_info(decisions)")}
+            by = "status IS NOT NULL" if old else "by_hr"
+            for key, status, note, at, by_hr in src.execute(
+                    f"SELECT candidate_key, status, note, decided_at, {by} FROM decisions"):
+                if key in present and (status is not None or by_hr or (note or "").strip()):
+                    dst.execute("""INSERT INTO decisions (candidate_key, status, note, decided_at, by_hr) VALUES (?,?,?,?,?)
                                    ON CONFLICT(candidate_key) DO UPDATE SET status=excluded.status, note=excluded.note,
-                                   decided_at=excluded.decided_at""", (key, status, note, at))
+                                   decided_at=excluded.decided_at, by_hr=excluded.by_hr""", (key, status, note, at, by_hr))
                     kept["decisions"] += 1
         if has(src, "emails"):
             seen = set(dst.execute("SELECT candidate_key, to_addr, subject, sent_at FROM emails"))

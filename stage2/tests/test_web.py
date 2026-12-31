@@ -65,11 +65,22 @@ def test_decision_api_persists_and_counts(files):
     conn = db.connect(files / "s.db")
     assert db.get_decision(conn, "meera.pillai@example.com")["status"] == "shortlisted"
     assert c.post("/api/decision", json={"key": "meera.pillai@example.com", "status": None}).json()["counts"][
-        "review"] == 8
+        "review"] == 5
     assert c.post("/api/decision", json={"key": "nobody", "status": "maybe"}).status_code == 404
     assert c.post("/api/decision", json={"key": "meera.pillai@example.com", "status": "hired"}).status_code == 400
     assert c.post("/api/note", json={"key": "meera.pillai@example.com", "note": "call"}).json()["ok"]
     assert db.get_decision(conn, "meera.pillai@example.com")["note"] == "call"
+
+
+def test_auto_rejected_card_and_undo(files):
+    c = client(files)
+    key = next(k for k, d in db.all_decisions(db.connect(files / "s.db")).items() if d["auto"])
+    assert "Rejected automatically, score below 40" in c.get("/").text
+    assert "Rejected automatically, score below 40" in c.get("/panel", params={"key": key}).text
+    assert "Below 40" in c.get("/scoring").text
+    assert c.post("/api/decision", json={"key": key, "status": "maybe"}).json()["auto"] is False
+    r = c.post("/api/decision", json={"key": key, "auto": True}).json()    # undo
+    assert r["status"] == "rejected" and r["auto"] is True
 
 
 def test_panel(files):

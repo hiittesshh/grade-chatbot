@@ -153,24 +153,85 @@ describe("stage 4 engine", () => {
     expect(stepOf(s.id)).toBe(STEP.ai_challenge);
   });
 
-  it("make_post does not advance without an image, and advances with one", async () => {
+  const img = (kind?: "post" | "prompt") => ({ bytes: PNG, mime: "image/png" as const, kind });
+  const toPost = async () => {
     const s = await engine.startSession("Asha", "a@example.com");
     await say(s.id, M[STEP.welcome] + M[STEP.ai_approach] + M[STEP.ai_challenge]);
     expect(stepOf(s.id)).toBe(STEP.make_post);
+    return s;
+  };
+  const stage = async (id: string) => {
+    const { GET } = await import("@/app/api/s4/sessions/[id]/route");
+    return ((await (await GET(new Request("http://x"), { params: Promise.resolve({ id }) })).json()) as { postStage: string | null }).postStage;
+  };
+
+  it("make_post waits for the post, then the prompt text and screenshot, then moves on", async () => {
+    const s = await toPost();
+    expect(await stage(s.id)).toBe("image");
     await say(s.id, 5, "[[advance]] done!"); // text only: never advances, even when forced or flagged
     expect(stepOf(s.id)).toBe(STEP.make_post);
-    expect(botRows(s.id).at(-1)!.text).toMatch(/attach|upload/i);
-    await engine.takeTurn(s.id, "here", { bytes: PNG, mime: "image/png" });
-    expect(stepOf(s.id)).toBe(STEP.make_post); // image arrival: bot asks how the visual was made
-    await engine.takeTurn(s.id, "midjourney then canva");
+    expect(botRows(s.id).at(-1)!.text).toMatch(/upload/i);
+    await engine.takeTurn(s.id, "", img("post"));
+    expect(await stage(s.id)).toBe("prompt");
+    expect(botRows(s.id).at(-1)!.text).toMatch(/prompt/i);
+    await say(s.id, 4, "[[advance]] ok"); // chat is not the prompt
+    expect(stepOf(s.id)).toBe(STEP.make_post);
+    expect(await stage(s.id)).toBe("prompt");
+    await engine.takeTurn(s.id, "Make a calm green post about SIPs", img("prompt"));
+    expect(stepOf(s.id)).toBe(STEP.make_post); // one question about the prompt first
+    expect(await stage(s.id)).toBeNull();
+    await engine.takeTurn(s.id, "[[advance]] i changed the colour");
     expect(stepOf(s.id)).toBe(STEP.finance);
+  });
+
+  it("lets them replace the post before sharing the prompt, and keeps the latest one", async () => {
+    const { postState } = await import("@/lib/stage4/post-step");
+    const s = await toPost();
+    await engine.takeTurn(s.id, "", img("post"));
+    const second = await engine.takeTurn(s.id, "", img("post"));
+    expect(await stage(s.id)).toBe("prompt");
+    await engine.takeTurn(s.id, "Make a calm green post", img("prompt"));
+    const st = postState(store.listMessages(s.id));
+    expect(st.post!.id).toBe(second.messageId);
+    expect(st.promptText).toBe("Make a calm green post");
+  });
+
+  it("works with the normal message box too: attach the post, paste the prompt, attach the screenshot", async () => {
+    const { postState } = await import("@/lib/stage4/post-step");
+    const s = await toPost();
+    await engine.takeTurn(s.id, "here", img());
+    await engine.takeTurn(s.id, "Create a square Instagram post about starting a SIP early, in calm green");
+    expect(await stage(s.id)).toBe("prompt"); // screenshot still missing
+    await engine.takeTurn(s.id, "", img());
+    const st = postState(store.listMessages(s.id));
+    expect(st.done).toBe(true);
+    expect(st.promptText).toMatch(/^Create a square/);
+    expect(st.promptShot!.imageKind).toBe("prompt");
+  });
+
+  it("asks for the text when only the screenshot came", async () => {
+    const s = await toPost();
+    await engine.takeTurn(s.id, "", img());
+    await engine.takeTurn(s.id, "", img());
+    expect(await stage(s.id)).toBe("prompt");
+    await engine.takeTurn(s.id, "calm green post about SIPs");
+    expect(await stage(s.id)).toBeNull();
+  });
+
+  it("takes a long prompt in the post step only", async () => {
+    const long = "x".repeat(5000);
+    const s = await toPost();
+    await engine.takeTurn(s.id, "", img("post"));
+    await engine.takeTurn(s.id, long, img("prompt"));
+    expect(store.listMessages(s.id).some((m) => m.text === long)).toBe(true);
   });
 
   it("finance forces advance after 3 turns; objections speak in order", async () => {
     const s = await engine.startSession("Asha", "a@example.com");
     await say(s.id, M[STEP.welcome] + M[STEP.ai_approach] + M[STEP.ai_challenge]);
-    await engine.takeTurn(s.id, "post", { bytes: PNG, mime: "image/png" });
-    await engine.takeTurn(s.id, "canva");
+    await engine.takeTurn(s.id, "", img("post"));
+    await engine.takeTurn(s.id, "calm green post", img("prompt"));
+    await say(s.id, 1);
     expect(stepOf(s.id)).toBe(STEP.finance);
     const persona = store.getSession(s.id)!.variants.financePersona === "fd_uncle" ? "uncle" : "rohan";
     expect(botRows(s.id).slice(-2).map((m) => m.speaker)).toEqual(["assistant", persona]);
@@ -200,7 +261,8 @@ describe("stage 4 engine", () => {
   it("close ends the chat and rejects further messages", async () => {
     const s = await engine.startSession("Asha", "a@example.com");
     await say(s.id, M[STEP.welcome] + M[STEP.ai_approach] + M[STEP.ai_challenge]);
-    await engine.takeTurn(s.id, "post", { bytes: PNG, mime: "image/png" });
+    await engine.takeTurn(s.id, "", img("post"));
+    await engine.takeTurn(s.id, "calm green post", img("prompt"));
     await say(s.id, 1 + M[STEP.finance] + M[STEP.objections]);
     expect(stepOf(s.id)).toBe(STEP.close);
     expect((await engine.takeTurn(s.id, "no questions [[end]]")).ended).toBe(true);

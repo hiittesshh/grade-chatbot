@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS scores (
   candidate_key TEXT PRIMARY KEY, total REAL, eligible INTEGER, rank INTEGER, result_json TEXT, scored_at TEXT);
 CREATE TABLE IF NOT EXISTS decisions (
   candidate_key TEXT PRIMARY KEY, status TEXT CHECK (status IS NULL OR status IN ('shortlisted','maybe','rejected')),
-  note TEXT, decided_at TEXT);
+  note TEXT, decided_at TEXT, by_hr INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS verdicts (
   candidate_key TEXT PRIMARY KEY, input_hash TEXT, verdict_json TEXT, written_at TEXT);
 CREATE TABLE IF NOT EXISTS emails (
@@ -38,6 +38,8 @@ CREATE INDEX IF NOT EXISTS emails_by_candidate ON emails (candidate_key);
 """
 
 DECISIONS = ("shortlisted", "maybe", "rejected")
+# Candidates HR has not decided on are shown as rejected while their score (as shown, out of 100) is below this.
+AUTO_REJECT_BELOW = 40
 
 
 def now_iso() -> str:
@@ -66,6 +68,15 @@ def migrate(conn) -> None:
         if col not in have:
             conn.execute(f"ALTER TABLE candidates ADD COLUMN {col} TEXT")
             conn.commit()
+    add_by_hr(conn)
+
+
+def add_by_hr(conn) -> None:
+    """decisions.by_hr: 1 once a person has set or cleared the decision, so the automatic rule leaves it alone."""
+    if "by_hr" not in {r[1] for r in conn.execute("PRAGMA table_info(decisions)")}:
+        conn.execute("ALTER TABLE decisions ADD COLUMN by_hr INTEGER NOT NULL DEFAULT 0")
+        conn.execute("UPDATE decisions SET by_hr=1 WHERE status IS NOT NULL")
+        conn.commit()
 
 
 def upsert_candidate(conn, c: dict, resume_text: Optional[str] = None) -> None:
@@ -177,10 +188,26 @@ def set_decision(conn, key: str, status: Optional[str]) -> None:
     """Set shortlisted / maybe / rejected, or None to send the candidate back to "to review". Keeps any note."""
     if status is not None and status not in DECISIONS:
         raise ValueError(f"status must be one of {DECISIONS} or None, got {status!r}")
-    conn.execute("""INSERT INTO decisions (candidate_key, status, note, decided_at) VALUES (?,?,NULL,?)
-                    ON CONFLICT(candidate_key) DO UPDATE SET status=excluded.status, decided_at=excluded.decided_at""",
+    conn.execute("""INSERT INTO decisions (candidate_key, status, note, decided_at, by_hr) VALUES (?,?,NULL,?,1)
+                    ON CONFLICT(candidate_key) DO UPDATE SET status=excluded.status, decided_at=excluded.decided_at,
+                    by_hr=1""",
                  (key, status, now_iso() if status else None))
     conn.commit()
+
+
+def clear_to_auto(conn, key: str) -> None:
+    """Forget HR's decision, so the automatic rule applies again (undo of a decision on an auto-rejected candidate)."""
+    conn.execute("UPDATE decisions SET status=NULL, decided_at=NULL, by_hr=0 WHERE candidate_key=?", (key,))
+    conn.commit()
+
+
+def auto_rejected(total: Optional[float], result_json: str) -> bool:
+    """Worked out from the current score each time, never stored: it lifts by itself when the score goes up.
+    A score still waiting for the AI, or for us to read their LinkedIn, is not judged yet."""
+    if total is None or float(f"{total:.0f}") >= AUTO_REJECT_BELOW:
+        return False
+    return not any(f["code"] == "ai_pending" or (f["code"] == "linkedin_missing" and "not checked yet" in f["text"])
+                   for f in json.loads(result_json)["flags"])
 
 
 def set_note(conn, key: str, note: str) -> None:
@@ -191,14 +218,27 @@ def set_note(conn, key: str, note: str) -> None:
 
 
 def get_decision(conn, key: str) -> dict:
-    """-> {"status": str|None, "note": str|None, "decided_at": str|None}."""
-    r = conn.execute("SELECT status, note, decided_at FROM decisions WHERE candidate_key=?", (key,)).fetchone()
-    return dict(r) if r else {"status": None, "note": None, "decided_at": None}
+    """-> {"status": str|None, "note": str|None, "decided_at": str|None, "auto": bool}. auto = rejected by the score rule."""
+    return _decisions(conn, key).get(key) or {"status": None, "note": None, "decided_at": None, "auto": False}
 
 
 def all_decisions(conn) -> dict[str, dict]:
-    return {r["candidate_key"]: {"status": r["status"], "note": r["note"], "decided_at": r["decided_at"]}
-            for r in conn.execute("SELECT * FROM decisions")}
+    return _decisions(conn)
+
+
+def _decisions(conn, key: Optional[str] = None) -> dict[str, dict]:
+    """HR's decisions, plus the automatic rejections for everyone HR has not decided on."""
+    where, args = (" WHERE candidate_key=?", (key,)) if key is not None else ("", ())
+    out, by_hr = {}, set()
+    for r in conn.execute("SELECT * FROM decisions" + where, args):
+        out[r["candidate_key"]] = {"status": r["status"], "note": r["note"], "decided_at": r["decided_at"], "auto": False}
+        if r["by_hr"] or r["status"]:
+            by_hr.add(r["candidate_key"])
+    for r in conn.execute("SELECT candidate_key, total, result_json FROM scores" + where, args):
+        k = r["candidate_key"]
+        if k not in by_hr and auto_rejected(r["total"], r["result_json"]):
+            out[k] = {"note": None, "decided_at": None, **out.get(k, {}), "status": "rejected", "auto": True}
+    return out
 
 
 # ---------------------------------------------------------------- AI-written verdicts

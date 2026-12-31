@@ -122,10 +122,14 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
         if db.candidate_row(c, key or "") is None:
             return JSONResponse({"ok": False, "error": "Unknown candidate."}, 404)
         try:
-            db.set_decision(c, key, status)
+            if body.get("auto"):               # undo on a candidate the score rule had rejected
+                db.clear_to_auto(c, key)
+            else:
+                db.set_decision(c, key, status)
         except ValueError as e:
             return JSONResponse({"ok": False, "error": str(e)}, 400)
-        return {"ok": True, "status": status, "counts": board.status_counts(c)}
+        now = db.get_decision(c, key)
+        return {"ok": True, "status": now["status"], "auto": now["auto"], "counts": board.status_counts(c)}
 
     @app.post("/api/note")
     async def note(request: Request):
@@ -347,7 +351,8 @@ def create_app(db_path: Optional[str] = None, data_dir: Optional[str] = None, co
     def how(request: Request, saved: Optional[int] = None, error: str = ""):
         r = rubric()
         return page(request, "scoring.html", "scoring", r=r, overview=_overview(r), form=forms.fields(r),
-                    saved=saved, error=error, warnings=scoring.rubric_warnings(r))
+                    saved=saved, error=error, warnings=scoring.rubric_warnings(r),
+                    auto_reject=db.AUTO_REJECT_BELOW)
 
     @app.post("/scoring")
     async def save_scoring(request: Request):

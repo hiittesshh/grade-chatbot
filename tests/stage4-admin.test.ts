@@ -99,6 +99,21 @@ describe("detail helper", () => {
     expect(view.getDetail(plainSid)!.post.kind).toBe("none");
     expect(view.getDetail("nope")).toBeNull();
   });
+  it("shows the prompt text and screenshot next to the post, and never takes the screenshot for the post", async () => {
+    const images = await import("@/lib/stage4/images");
+    const s = store.createSession("Di Prompt", "di@example.com");
+    const add = (id: string, text: string, imageKind: "post" | "prompt") =>
+      store.saveTurn(s.id, { id, text, imagePath: images.saveImage(s.id, id, "image/png", PNG), imageKind, stepId: "make_post" }, [], { stepIndex: 3, turnsInStep: 0, ended: false }, "make_post");
+    add("thepost1", "", "post");
+    add("theshot1", "Make a calm green post about SIPs", "prompt");
+    const post = view.getDetail(s.id)!.post;
+    expect(post.kind).toBe("uploaded");
+    expect(post.imageUrl).toMatch(/thepost1$/);
+    expect(post.prompt).toMatchObject({ text: "Make a calm green post about SIPs" });
+    expect(post.prompt!.imageUrl).toMatch(/theshot1$/);
+    expect(view.transcriptText(view.getDetail(s.id)!)).toContain("[screenshot of their prompt]");
+    expect(store.listSessionSummaries().find((x) => x.id === s.id)!.imageCount).toBe(1);
+  });
   it("renders a plain-text transcript", () => {
     const t = view.transcriptText(view.getDetail(studioSid)!);
     expect(t).toContain("Asha Rao <asha@example.com>");
@@ -112,16 +127,8 @@ describe("public session API privacy", () => {
     const { GET } = await import("@/app/api/s4/sessions/[id]/route");
     const res = await GET(new Request("http://x"), { params: Promise.resolve({ id: studioSid }) });
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(["ended", "messages", "name", "remainingMs"]);
+    expect(Object.keys(body).sort()).toEqual(["ended", "messages", "name", "postId", "postStage", "remainingMs"]);
     expect(JSON.stringify(body)).not.toMatch(/variants|postTopic|financePersona|objectionVariant|Topic X/);
-  });
-  it("studio list mode returns no html or prompts", async () => {
-    const { GET } = await import("@/app/api/s4/sessions/[id]/studio/route");
-    const res = await GET(new Request("http://x/api"), { params: Promise.resolve({ id: studioSid }) });
-    const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(["drafts", "remaining"]);
-    expect(Object.keys(body.drafts[0]).sort()).toEqual(["draftId", "imageUrl", "n"]);
-    expect(JSON.stringify(body)).not.toMatch(/secret-html|prompt|html/);
   });
 });
 

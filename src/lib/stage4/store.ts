@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../db";
+import type { ImageKind } from "./post-step";
 import { pickVariants, type Variants } from "./script";
 
 export type Session = {
@@ -30,6 +31,8 @@ export type Message = {
   speaker: string;
   /** Path relative to DATA_DIR, set on candidate messages that carry an image. */
   imagePath: string | null;
+  /** What that image is. Null on images sent outside the post step and on chats from before images were labelled. */
+  imageKind: ImageKind | null;
   stepId: string | null;
 };
 
@@ -69,6 +72,7 @@ function open(): DatabaseSync {
   if (!scols.includes("deadline_at")) db.exec("ALTER TABLE s4_sessions ADD COLUMN deadline_at INTEGER");
   if (!scols.includes("timed_out")) db.exec("ALTER TABLE s4_sessions ADD COLUMN timed_out INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("image_path")) db.exec("ALTER TABLE s4_messages ADD COLUMN image_path TEXT");
+  if (!cols.includes("image_kind")) db.exec("ALTER TABLE s4_messages ADD COLUMN image_kind TEXT");
   return db;
 }
 
@@ -99,32 +103,32 @@ export function getSession(id: string): Session | null {
   return r ? toSession(r) : null;
 }
 
-type MessageRow = { id: string; session_id: string; role: "bot" | "candidate"; text: string; created_at: string; speaker: string; image_path: string | null; step_id: string | null };
+type MessageRow = { id: string; session_id: string; role: "bot" | "candidate"; text: string; created_at: string; speaker: string; image_path: string | null; image_kind: ImageKind | null; step_id: string | null };
 
 export function listMessages(sessionId: string): Message[] {
   const rows = open()
     .prepare("SELECT * FROM s4_messages WHERE session_id = ? ORDER BY rowid")
     .all(sessionId) as MessageRow[];
-  return rows.map((r) => ({ id: r.id, sessionId: r.session_id, role: r.role, text: r.text, createdAt: r.created_at, speaker: r.speaker, imagePath: r.image_path, stepId: r.step_id }));
+  return rows.map((r) => ({ id: r.id, sessionId: r.session_id, role: r.role, text: r.text, createdAt: r.created_at, speaker: r.speaker, imagePath: r.image_path, imageKind: r.image_kind ?? null, stepId: r.step_id }));
 }
 
 /** Persist one turn atomically: an optional candidate message, the bot bubbles (one row each) and the new state. */
 export function saveTurn(
   sessionId: string,
-  candidate: { text: string; imagePath?: string | null; id?: string; stepId: string } | null,
+  candidate: { text: string; imagePath?: string | null; imageKind?: ImageKind | null; id?: string; stepId: string } | null,
   bubbles: { text: string; speaker: string }[],
   state: { stepIndex: number; turnsInStep: number; ended: boolean; timedOut?: boolean },
   botStepId: string,
 ): void {
   const d = open();
-  const ins = d.prepare("INSERT INTO s4_messages (id, session_id, role, text, created_at, speaker, image_path, step_id) VALUES (?,?,?,?,?,?,?,?)");
+  const ins = d.prepare("INSERT INTO s4_messages (id, session_id, role, text, created_at, speaker, image_path, image_kind, step_id) VALUES (?,?,?,?,?,?,?,?,?)");
   d.exec("BEGIN");
   try {
     // Millisecond offsets keep the order stable when rows share a timestamp.
     let t = Date.now();
     const stamp = () => new Date(t++).toISOString();
-    if (candidate) ins.run(candidate.id ?? newId(), sessionId, "candidate", candidate.text, stamp(), "assistant", candidate.imagePath ?? null, candidate.stepId);
-    for (const b of bubbles) ins.run(newId(), sessionId, "bot", b.text, stamp(), b.speaker, null, botStepId);
+    if (candidate) ins.run(candidate.id ?? newId(), sessionId, "candidate", candidate.text, stamp(), "assistant", candidate.imagePath ?? null, candidate.imageKind ?? null, candidate.stepId);
+    for (const b of bubbles) ins.run(newId(), sessionId, "bot", b.text, stamp(), b.speaker, null, null, botStepId);
     d.prepare("UPDATE s4_sessions SET step_index = ?, turns_in_step = ?, ended = ?, timed_out = ? WHERE id = ?").run(
       state.stepIndex, state.turnsInStep, state.ended ? 1 : 0, state.timedOut ? 1 : 0, sessionId,
     );
@@ -154,6 +158,7 @@ export function getDraft(sessionId: string, id: string): StudioDraft | null {
   return r ? toDraft(r) : null;
 }
 
+/** Only for chats from before 31 Dec 2026, when posts were designed in the chat. HR can still open those. */
 export function addDraft(d: StudioDraft): void {
   open()
     .prepare("INSERT INTO studio_drafts (id, session_id, n, prompt, html, png_path, created_at) VALUES (?,?,?,?,?,?,?)")
@@ -166,7 +171,7 @@ export type SessionSummary = Session & {
   messageCount: number;
   candidateMessageCount: number;
   lastActivityAt: string;
-  /** Candidate messages that carry an image. */
+  /** Candidate messages that carry the post (prompt screenshots are not counted). */
   imageCount: number;
   /** Text of the first candidate message that carries an image (tells studio from uploaded). */
   firstImageText: string | null;
@@ -177,6 +182,9 @@ type SummaryRow = SessionRow & {
   message_count: number; candidate_count: number; last_at: string | null; image_count: number; first_image_text: string | null; draft_count: number;
 };
 
+/** Same rule as isPost() in post-step.ts. */
+const IS_POST = "m.role = 'candidate' AND m.image_path IS NOT NULL AND (m.image_kind = 'post' OR (m.image_kind IS NULL AND (m.step_id IS NULL OR m.step_id = 'make_post')))";
+
 /** Every session, newest first, with message counts. */
 export function listSessionSummaries(): SessionSummary[] {
   const rows = open()
@@ -185,8 +193,8 @@ export function listSessionSummaries(): SessionSummary[] {
         (SELECT COUNT(*) FROM s4_messages m WHERE m.session_id = s.id) AS message_count,
         (SELECT COUNT(*) FROM s4_messages m WHERE m.session_id = s.id AND m.role = 'candidate') AS candidate_count,
         (SELECT MAX(m.created_at) FROM s4_messages m WHERE m.session_id = s.id) AS last_at,
-        (SELECT COUNT(*) FROM s4_messages m WHERE m.session_id = s.id AND m.role = 'candidate' AND m.image_path IS NOT NULL) AS image_count,
-        (SELECT m.text FROM s4_messages m WHERE m.session_id = s.id AND m.role = 'candidate' AND m.image_path IS NOT NULL ORDER BY m.rowid LIMIT 1) AS first_image_text,
+        (SELECT COUNT(*) FROM s4_messages m WHERE m.session_id = s.id AND ${IS_POST}) AS image_count,
+        (SELECT m.text FROM s4_messages m WHERE m.session_id = s.id AND ${IS_POST} ORDER BY m.rowid LIMIT 1) AS first_image_text,
         (SELECT COUNT(*) FROM studio_drafts d WHERE d.session_id = s.id) AS draft_count
        FROM s4_sessions s ORDER BY s.created_at DESC`,
     )

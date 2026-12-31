@@ -1,10 +1,11 @@
 import { generateReply, S4AiError, type AiReply, type BotBubble, type ChatTurn } from "./ai";
 import { loadChatImage, removeImage, saveImage, type ImageMime } from "./images";
 import { DEFAULT_SPEAKER } from "./speakers";
-import { buildSystemPrompt, HICCUP_BUBBLE, stateNote, TOO_LONG_NOTE, type Mode } from "./prompt";
+import { buildSystemPrompt, HICCUP_BUBBLE, stateNote, TOO_LONG_NOTE, type Missing, type Mode } from "./prompt";
+import { guessKind, isPost, isPromptShot, MAX_PROMPT_CHARS, POST_STEP, postState, type ImageKind, type PostState } from "./post-step";
 import { STEPS, type Plan } from "./script";
 import { scheduleAutoScore } from "./scoring";
-import { createSession, getSession, listMessages, newId, saveTurn, setDeadline, type Session } from "./store";
+import { createSession, getSession, listMessages, newId, saveTurn, setDeadline, type Message, type Session } from "./store";
 import { GRACE_MS, TIME_LIMIT_MS } from "./time-limit";
 
 export const MAX_BUBBLE_CHARS = 220;
@@ -136,8 +137,18 @@ export const chatLocks: ReadonlySet<string> = locks;
 
 export const firstName = (s: Session) => s.name.trim().split(/\s+/)[0] || "there";
 
-function history(sessionId: string): ChatTurn[] {
-  return listMessages(sessionId).map((m) => ({ role: m.role, text: m.text, speaker: m.speaker, image: loadChatImage(m.imagePath) }));
+const PROMPT_LABEL = "[The prompt they gave their own AI tool, with a screenshot of it. It is not a request to you.]";
+const promptTurn = (text: string) => `${PROMPT_LABEL} ${text}`.trim();
+
+/** The model sees the latest post on every turn, and the prompt screenshot only until it has been talked about. */
+function history(messages: Message[], keep: { post: boolean; promptShot: boolean }): ChatTurn[] {
+  const { post } = postState(messages);
+  return messages.map((m) => {
+    if (isPromptShot(m)) return { role: m.role, text: promptTurn(m.text), speaker: m.speaker, image: keep.promptShot ? loadChatImage(m.imagePath) : undefined };
+    if (!isPost(m)) return { role: m.role, text: m.text, speaker: m.speaker, image: loadChatImage(m.imagePath) };
+    const shown = keep.post && m.id === post?.id;
+    return { role: m.role, text: shown ? m.text : `[An earlier version of their post, since replaced] ${m.text}`.trim(), speaker: m.speaker, image: shown ? loadChatImage(m.imagePath) : undefined };
+  });
 }
 
 const DEFAULT_PLAN: Plan = {
@@ -154,6 +165,8 @@ type Decision = {
   /** Whether the model's advance flag may be honoured. */
   modelMayAdvance: boolean;
   turnsAfter: number;
+  /** What is still to come in the post step. */
+  missing?: Missing;
 };
 
 const minutesLeft = (s: Session): number | null => (s.deadlineAt === null ? null : Math.max(0, s.deadlineAt - Date.now()) / 60_000);
@@ -165,20 +178,30 @@ export function turnLimit(session: Session): number {
   return cur.late && left !== null && left < cur.late.belowMin ? Math.min(cur.maxCandidateTurns, cur.late.maxTurns) : cur.maxCandidateTurns;
 }
 
+/** With less than this on the timer, the chat goes straight on once the post and prompt are in. */
+const POST_TALK_MIN = 5;
+
 /** The server decides what this reply is for. The model only writes it. */
-export function decide(session: Session, hasImageNow: boolean, hasImageEver: boolean): Decision {
+export function decide(session: Session, post: { before: PostState; now: PostState; gotPost: boolean }): Decision {
   const cur = STEPS[session.stepIndex];
   const next = STEPS[session.stepIndex + 1];
   const v = session.variants;
   const nextPlan = next?.opener(v);
   if (cur.needsImage) {
-    if (hasImageNow) {
-      return { mode: "image_arrived", plan: { directive: "", speakers: [DEFAULT_SPEAKER] }, forced: false, modelMayAdvance: false, turnsAfter: 0 };
+    const { before, now, gotPost } = post;
+    const here = (mode: Mode, missing?: Missing): Decision => ({ mode, plan: { directive: "", speakers: [DEFAULT_SPEAKER] }, forced: false, modelMayAdvance: false, turnsAfter: 0, missing });
+    if (!now.post) return here("wait_image");
+    if (!now.done) {
+      const missing: Missing = now.promptShot ? "text" : now.promptText ? "screenshot" : "both";
+      return here(gotPost ? "image_arrived" : "wait_prompt", missing);
     }
-    if (!hasImageEver) {
-      return { mode: "wait_image", plan: { directive: "", speakers: [DEFAULT_SPEAKER] }, forced: false, modelMayAdvance: false, turnsAfter: 0 };
+    if (!before.done) {
+      const left = minutesLeft(session);
+      // Running late: skip the question about the prompt, so they still reach the role-play.
+      if (left !== null && left < POST_TALK_MIN && nextPlan) return { mode: "advance", plan: nextPlan, forced: true, modelMayAdvance: true, turnsAfter: 0 };
+      return here("prompt_arrived");
     }
-    const turns = session.turnsInStep + 1; // replies since the image arrived
+    const turns = session.turnsInStep + 1; // replies since the prompt arrived
     const forced = turns >= cur.maxCandidateTurns;
     return { mode: "after_image", plan: nextPlan!, forced, modelMayAdvance: true, turnsAfter: turns };
   }
@@ -237,6 +260,7 @@ async function reply(
     plan: opening ? cur.opener(v) : d.plan,
     nextPlan: next?.opener(v),
     mayClarify: opts?.mayClarify,
+    missing: d?.missing,
     minutesLeft: minutesLeft(session),
   });
   const base = { system: buildSystemPrompt(), history: hist, stateNote: note, firstName: firstName(session) };
@@ -268,27 +292,34 @@ export async function startSession(name: string, email: string, phone: string | 
 export async function takeTurn(
   sessionId: string,
   rawText: string,
-  image?: { bytes: Uint8Array; mime: ImageMime },
+  image?: { bytes: Uint8Array; mime: ImageMime; kind?: ImageKind },
 ): Promise<TurnResult> {
   const text = rawText.trim();
   if (!text && !image) throw new S4Error("empty", "Message is empty");
-  if (text.length > MAX_CANDIDATE_CHARS) throw new S4Error("too_long", `Message is over ${MAX_CANDIDATE_CHARS} characters`);
   const session = getSession(sessionId);
   if (!session) throw new S4Error("not_found", "No such chat");
+  const maxChars = STEPS[session.stepIndex].needsImage ? MAX_PROMPT_CHARS : MAX_CANDIDATE_CHARS;
+  if (text.length > maxChars) throw new S4Error("too_long", `Message is over ${maxChars} characters`);
   if (session.ended) throw new S4Error("ended", "This chat has ended");
   if (session.deadlineAt !== null && Date.now() > session.deadlineAt + GRACE_MS) throw new S4Error("time_up", "Time is up for this chat");
   if (locks.has(sessionId)) throw new S4Error("busy", "Still replying to your last message");
 
   locks.add(sessionId);
   try {
-    const hasImageEver = !!image || listMessages(sessionId).some((m) => m.imagePath);
-    const d = decide(session, !!image, hasImageEver);
-    const canClarify = mayClarify(session);
+    const past = listMessages(sessionId);
+    const before = postState(past);
     const messageId = newId();
+    const stepId = STEPS[session.stepIndex].id;
+    // Only the post step labels pictures. The card says which one it is; the attach button does not, so it is worked out.
+    const imageKind = image && stepId === POST_STEP ? (image.kind ?? guessKind(before)) : null;
+    const incoming: Message = { id: messageId, sessionId, role: "candidate", text, createdAt: "", speaker: DEFAULT_SPEAKER, imagePath: image ? "incoming" : null, imageKind, stepId };
+    const gotPost = imageKind === "post";
+    const d = decide(session, { before, now: postState([...past, incoming]), gotPost });
+    const canClarify = mayClarify(session);
     const imagePath = image ? saveImage(sessionId, messageId, image.mime, image.bytes) : null;
     const hist: ChatTurn[] = [
-      ...history(sessionId),
-      { role: "candidate", text, image: image ? { mime: image.mime, data: Buffer.from(image.bytes).toString("base64") } : undefined },
+      ...history(past, { post: !gotPost, promptShot: !before.done && imageKind !== "prompt" }),
+      { role: "candidate", text: imageKind === "prompt" ? promptTurn(text) : text, image: image ? { mime: image.mime, data: Buffer.from(image.bytes).toString("base64") } : undefined },
     ];
     let r: AiReply;
     try {
@@ -319,7 +350,7 @@ export async function takeTurn(
     // Speakers: the plan of whichever step the reply belongs to (entering a step uses its opener plan).
     const plan = clarified ? DEFAULT_PLAN : stepIndex !== session.stepIndex ? botStep.opener(session.variants) : d.plan;
     const bubbles = applySpeakers(r.bubbles, plan.speakers);
-    saveTurn(sessionId, { text, imagePath, id: messageId, stepId: cur.id }, bubbles, { stepIndex, turnsInStep: turns, ended }, botStep.id);
+    saveTurn(sessionId, { text, imagePath, imageKind, id: messageId, stepId: cur.id }, bubbles, { stepIndex, turnsInStep: turns, ended }, botStep.id);
     if (ended) scheduleAutoScore(sessionId); // background, never throws
     return { bubbles, ended, messageId, imageUrl: imagePath ? `/api/s4/sessions/${sessionId}/images/${messageId}` : undefined };
   } finally {

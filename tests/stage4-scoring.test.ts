@@ -187,6 +187,23 @@ describe("prompt", () => {
   });
 });
 
+describe("post prompt", () => {
+  it("gives the scorer the prompt text, and the post before the screenshot", async () => {
+    const images = await import("@/lib/stage4/images");
+    const s = store.createSession("Asha Rao", "asha@example.com");
+    const add = (id: string, text: string, imageKind: "post" | "prompt", mime: "image/png" | "image/webp") =>
+      store.saveTurn(s.id, { id, text, imagePath: images.saveImage(s.id, id, mime, PNG), imageKind, stepId: "make_post" }, [], { stepIndex: 3, turnsInStep: 0, ended: false }, "make_post");
+    add("p1", "", "post", "image/png");
+    add("p2", "Calm green post, big headline", "prompt", "image/webp");
+    const input = sc.loadScoringInput(s.id)!;
+    expect(input.image!.mime).toBe("image/png");
+    expect(input.promptShot!.mime).toBe("image/webp");
+    const p = sc.buildScoringPrompt(input);
+    expect(p).toMatch(/<post_prompt>[\s\S]*Calm green post, big headline[\s\S]*<\/post_prompt>/);
+    expect(p).toMatch(/in this order: the candidate's post, then the screenshot/);
+  });
+});
+
 describe("storage", () => {
   it("round-trips, keeps history and the latest wins", () => {
     const sid = "sess-store";
@@ -232,7 +249,8 @@ describe("triggers", () => {
     const s = await engine.startSession("Asha", "a@example.com");
     const say = async (n: number, t = "my answer here") => { for (let i = 0; i < n; i++) await engine.takeTurn(s.id, i === 0 ? t : "my answer here"); };
     await say(M[STEP.welcome] + M[STEP.ai_approach] + M[STEP.ai_challenge], first);
-    await engine.takeTurn(s.id, "post", { bytes: PNG, mime: "image/png" });
+    await engine.takeTurn(s.id, "", { bytes: PNG, mime: "image/png", kind: "post" });
+    await engine.takeTurn(s.id, "calm green post", { bytes: PNG, mime: "image/png", kind: "prompt" });
     await say(1 + M[STEP.finance] + M[STEP.objections]);
     return s.id;
   }

@@ -75,6 +75,15 @@ def resume_shared(sc: dict) -> bool:
     return not V.resume_not_shared(sc)
 
 
+def auto_note(d: dict, sc: dict) -> str:
+    """Why the score rule rejected them ('' when it did not). Says so when a profile we could not read is part of it."""
+    if not d.get("auto"):
+        return ""
+    unread = any(f["code"] == "instagram_missing" and "not checked yet" in f["text"] for f in sc["flags"])
+    text = f"Rejected automatically, score below {db.AUTO_REJECT_BELOW}"
+    return text + (". Instagram not read yet, so it may go up" if unread else "")
+
+
 def card(conn, key: str, decisions: dict, window_days: int = 90, emails: Optional[dict] = None) -> Optional[dict]:
     c = db.candidate_row(conn, key)
     sc = db.load_score(conn, key)
@@ -89,7 +98,7 @@ def card(conn, key: str, decisions: dict, window_days: int = 90, emails: Optiona
         "email": em, "key": key, "name": c["name"] or key, "location": c["location"] or "", "notice": notice_text(c),
         "total": sc["total"], "rank": sc["rank"], "eligible": bool(sc["eligible"]),
         "pending": any(f["code"] == "ai_pending" for f in sc["flags"]),
-        "status": d.get("status"), "verdict": v["verdict"], "verdict_source": v["source"],
+        "status": d.get("status"), "auto": bool(d.get("auto")), "auto_note": auto_note(d, sc), "verdict": v["verdict"], "verdict_source": v["source"],
         "bars": _bars(sec, resume_shared(sc)), "resume_shared": resume_shared(sc),
         "managed": managed_accounts(c, {p: j for p, (_, j) in db.get_judgements(conn, key).items()}),
         "warnings": [x for x in V.warnings(sc, c, fetches) if x.lower() not in v["verdict"].lower()][:2],
@@ -214,7 +223,7 @@ def panel(conn, key: str, config: dict, rubric: dict) -> Optional[dict]:
         "email": mailer.describe(db.email_states(conn).get(key)),
         "key": key, "name": c["name"] or key, "total": sc["total"], "eligible": bool(sc["eligible"]),
         "pending": any(f["code"] == "ai_pending" for f in sc["flags"]),
-        "status": d["status"], "note": d["note"] or "", "decided_at": nice_date(d["decided_at"]),
+        "status": d["status"], "auto": d["auto"], "auto_note": auto_note(d, sc), "note": d["note"] or "", "decided_at": nice_date(d["decided_at"]),
         "facts": [("Location", c["location"]), ("Notice period", c["notice_raw"] or notice_text(c)),
                   ("Expected CTC", lpa(c["expected_ctc"])), ("Current CTC", lpa(c["current_ctc"])),
                   ("Work mode", c["work_mode"]), ("Email", c["email"]), ("Phone", c["phone"])],

@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-
-const ACCEPT = ["image/png", "image/jpeg", "image/webp"];
-const MAX_BYTES = 8 * 1024 * 1024;
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ACCEPT, fileProblem, usePreview } from "./image-file";
 
 export function Composer({
   value,
@@ -12,6 +10,7 @@ export function Composer({
   disabled,
   file,
   onFile,
+  maxLength = 1500,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -19,19 +18,18 @@ export function Composer({
   disabled: boolean;
   file: File | null;
   onFile: (f: File | null) => void;
+  maxLength?: number;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState("");
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const preview = usePreview(file);
 
   function pick(f: File | undefined) {
     if (!f) return;
-    if (!ACCEPT.includes(f.type)) return setFileError("Please attach a PNG, JPEG or WebP image.");
-    if (f.size > MAX_BYTES) return setFileError("That image is over 8 MB.");
-    setFileError("");
-    onFile(f);
+    const problem = fileProblem(f);
+    setFileError(problem);
+    if (!problem) onFile(f);
   }
 
   useLayoutEffect(() => {
@@ -92,7 +90,7 @@ export function Composer({
         ref={ref}
         rows={1}
         value={value}
-        maxLength={1500}
+        maxLength={maxLength}
         disabled={disabled}
         placeholder="Type a message"
         onChange={(e) => onChange(e.target.value)}

@@ -10,7 +10,7 @@
  * - maxCandidateTurns: the server forces a move on after this many candidate replies.
  * - softTurns: after this many replies the note nudges the model to move on by itself.
  * - modelAdvance: the model may move on earlier by setting advance=true. Scripted steps ignore its flag.
- * - needsImage: the step cannot advance until the candidate has uploaded an image (see engine).
+ * - needsImage: the step cannot advance until the candidate has shared their post, the prompt text and its screenshot (see engine).
  * - final: the last step; the chat ends when the model says end or maxCandidateTurns is reached.
  * A Plan is a hidden directive plus the speaker of each bubble, in order. The server enforces the speakers.
  */
@@ -100,7 +100,7 @@ export const STEPS: Step[] = [
     minCandidateTurns: 3,
     softTurns: 4,
     maxCandidateTurns: 4,
-    late: { belowMin: 12, maxTurns: 3 },
+    late: { belowMin: 19, maxTurns: 3 },
     modelAdvance: true,
   },
   {
@@ -123,7 +123,7 @@ export const STEPS: Step[] = [
     ],
     softTurns: 3,
     maxCandidateTurns: 4,
-    late: { belowMin: 10, maxTurns: 2 },
+    late: { belowMin: 17, maxTurns: 2 },
     modelAdvance: true,
   },
   {
@@ -148,15 +148,15 @@ export const STEPS: Step[] = [
     ],
     maxCandidateTurns: 3,
     softTurns: 2,
-    late: { belowMin: 9, maxTurns: 1 },
+    late: { belowMin: 16, maxTurns: 1 },
     modelAdvance: true,
   },
   {
     id: "make_post",
-    summary: "Okay, enough theory: ask them to actually make the post, either right here in the post studio (the easy default) or with their own tools and upload it. Wait for the image.",
-    goal: "Get a real post image from them (built in the studio or uploaded) and learn the thinking behind it.",
+    summary: "Okay, enough theory: ask them to actually make the post in their own AI tool, outside this chat. They upload the image here, then share the prompt they used, as text and as a screenshot. Wait for both.",
+    goal: "Get a real post image made by them, the exact prompt behind it, and the thinking behind both.",
     opener: (v) => ({
-      directive: `Move on simply ('okay, let's make it now'). Bubble 1: a few motivating words (this is the fun part, their own idea becomes a real post), then ask them to make that post (on ${v.postTopic}): ONE image, square or 4:5, with their name or Instagram handle on it. Bubble 2: the easiest way is the studio below. It designs only what they write, so they should mention the headline, text, picture and colours. It will be a basic design, with up to 2 changes. Or they can upload their own, before the timer at the top runs out. Each bubble under 220 characters. No question, and no ideas from you for the post.`,
+      directive: `Move on simply ('okay, let's make it now'). Bubble 1: a few motivating words (this is the fun part, their own idea becomes a real post), then ask them to make that post (on ${v.postTopic}) in any AI tool they like, outside this chat: ONE image, square or 4:5, with their name or Instagram handle on it. Bubble 2: when it is ready, upload it in the box below. After that you will ask for the prompt they used, as text and a screenshot, so they should keep it open. The timer at the top keeps running. Each bubble under 220 characters. No question, name no tools yourself, and no ideas from you for the post.`,
       speakers: A,
     }),
     followUpHints: [],

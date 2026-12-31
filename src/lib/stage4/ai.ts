@@ -337,8 +337,10 @@ function fakeRaw(req: AiRequest): { bubbles: string[]; advance: boolean; end: bo
   if (last.includes("[[stubborn]]") || (last.includes("[[long]]") && !retry)) return { bubbles: [longText], advance, end };
   if (last.includes("[[md]]")) return { bubbles: ["**Nice** one!\n- first\n- second", "What happened next?"], advance, end };
   if (end) return { bubbles: ["Thanks so much for chatting, " + name + "!", "The Grade team will read this and reply by email."], advance: false, end: true };
-  if (note.includes("MODE: wait_image")) return { bubbles: ["No rush, take your time!", "Upload it with the attach button whenever it's ready."], advance: false, end: false };
-  if (note.includes("MODE: image_arrived")) return { bubbles: ["Ooh, nice colours on that one.", "How did you make the main visual?"], advance: false, end: false };
+  if (note.includes("MODE: wait_image")) return { bubbles: ["All good.", "Upload it in the box below when it's ready."], advance: false, end: false };
+  if (note.includes("MODE: image_arrived")) return { bubbles: ["Ooh, that green catches the eye.", "Now paste the prompt you used in the box below, and add a screenshot of it."], advance: false, end: false };
+  if (note.includes("MODE: wait_prompt")) return { bubbles: ["I still need the prompt you used, as text and a screenshot."], advance: false, end: false };
+  if (note.includes("MODE: prompt_arrived")) return { bubbles: ["You asked for a calm look there.", "What did you change after the first result?"], advance: false, end: false };
   const two = (BUBBLE_SPEAKERS(note) ?? 1) > 1;
   return {
     bubbles: two ? ["Got it, that helps!", "Let's switch gears a bit, shall we?"] : [advance ? "Got it, that helps!" : "Ha, interesting.", "What made you go for that?"],
@@ -350,77 +352,6 @@ function fakeRaw(req: AiRequest): { bubbles: string[]; advance: boolean; end: bo
 function BUBBLE_SPEAKERS(note: string): number | null {
   const m = /BUBBLE SPEAKERS: (.+)/.exec(note);
   return m ? m[1].split(",").length : null;
-}
-
-// ---------------------------------------------------------------- raw HTML (post studio)
-
-export type HtmlRequest = { system: string; prompt: string };
-
-/** Plain-text generation for the post studio: no tools, no JSON. The caller extracts and sanitises the HTML. */
-export async function generateHtml(req: HtmlRequest): Promise<string> {
-  switch (resolveProvider()) {
-    case "anthropic": {
-      const r = await call({ system: req.system, tools: false, format: false, messages: [{ role: "user", content: req.prompt }] });
-      if ("refusal" in r) throw new S4AiError("the model declined to design that", false);
-      return r.text;
-    }
-    case "claude-cli":
-      return cliText(req);
-    default:
-      return fakeHtml(req);
-  }
-}
-
-function cliText(req: HtmlRequest): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const bin = process.env.S4_CLAUDE_BIN?.trim();
-    const shell = !bin && process.platform === "win32";
-    const sys = `${req.system}\nYou have no tools. Output only the requested HTML document.`.replace(/\s+/g, " ");
-    const args = ["-p", "--output-format", "json", "--system-prompt", shell ? `"${sys.replace(/"/g, "'")}"` : sys];
-    let child;
-    try {
-      child = spawn(bin || "claude", args, { shell, windowsHide: true, cwd: os.tmpdir() });
-    } catch {
-      reject(new S4AiError("claude CLI not available", false));
-      return;
-    }
-    let out = "";
-    const timer = setTimeout(() => {
-      child.kill();
-      reject(new S4AiError("claude CLI timed out"));
-    }, 120_000);
-    child.stdout.on("data", (d: Buffer) => (out += d.toString()));
-    child.on("error", () => {
-      clearTimeout(timer);
-      reject(new S4AiError("claude CLI not available", false));
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (code !== 0) return reject(new S4AiError(`claude CLI exited with ${code}`));
-      let text = out;
-      try {
-        const env = JSON.parse(out) as { result?: unknown };
-        if (typeof env.result === "string") text = env.result;
-      } catch {
-        /* plain text output */
-      }
-      resolve(text);
-    });
-    child.stdin.on("error", () => undefined);
-    child.stdin.end(req.prompt);
-  });
-}
-
-/** Deterministic design for tests and offline demos. Echoes the request's size and watermark. */
-function fakeHtml(req: HtmlRequest): string {
-  const size = /SIZE: 1080x1350/.test(req.prompt) ? "1080x1350" : "1080x1080";
-  const [w, h] = size.split("x");
-  const mark = /WATERMARK: (.+)/.exec(req.prompt)?.[1]?.trim() ?? "";
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-html,body{margin:0}body{width:${w}px;height:${h}px;background:#0b3d2e;color:#fff;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;position:relative}
-h1{font-size:160px;margin:0}.wm{position:absolute;right:40px;bottom:32px;font-size:28px;opacity:.7}
-</style></head><body><h1>Fake post</h1><div class="wm">${esc(mark)}</div></body></html>`;
 }
 
 // ---------------------------------------------------------------- generic structured JSON (scoring)

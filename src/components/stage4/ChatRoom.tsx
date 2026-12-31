@@ -3,18 +3,20 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GradeMark } from "@/components/chat/GradeLogo";
+import { MAX_PROMPT_CHARS, type ImageKind } from "@/lib/stage4/post-step";
 import { speakerInfo } from "@/lib/stage4/speakers";
 import { displayText } from "@/lib/stage4/studio-shared";
 import { PostSide, RoleSide } from "./ChatSides";
 import { Composer } from "./Composer";
-import { StudioCard } from "./StudioCard";
+import { ImageStep, PromptStep } from "./PostCard";
 import { TimeLeft } from "./TimeLeft";
 import { useCountdown } from "./useCountdown";
-import { submitStudioDraft, useStudio } from "./useStudio";
 import "./stage4.css";
 
 type Msg = { id: string; role: "bot" | "candidate"; text: string; time: string; speaker?: string; imageUrl?: string };
 type Bub = { text: string; speaker: string };
+/** Which half of the post card is open; null when it is not time for it, or both are in. */
+type PostStage = "image" | "prompt" | null;
 type Phase = "loading" | "ready" | "missing";
 type Sent = { bubbles?: Bub[]; ended?: boolean; hiccup?: boolean; error?: string; code?: string; imageUrl?: string; messageId?: string };
 
@@ -95,8 +97,8 @@ export function ChatRoom({ id }: { id: string }) {
   const [ended, setEnded] = useState(false);
   const [draft, setDraft] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [stepId, setStepId] = useState("welcome");
-  const [studioOff, setStudioOff] = useState(false);
+  const [postStage, setPostStage] = useState<PostStage>(null);
+  const [myPost, setMyPost] = useState<string | undefined>();
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
   const secondsLeft = useCountdown(ended ? null : remainingMs);
   const timeUp = secondsLeft === 0;
@@ -109,10 +111,10 @@ export function ChatRoom({ id }: { id: string }) {
       const res = await fetch(`/api/s4/sessions/${id}`, { cache: "no-store" }).catch(() => null);
       if (!live) return;
       if (!res || !res.ok) return setPhase("missing");
-      const data = (await res.json()) as { ended: boolean; remainingMs: number | null; messages: (Omit<Msg, "time"> & { createdAt: string; stepId?: string })[] };
+      const data = (await res.json()) as { ended: boolean; remainingMs: number | null; postStage: PostStage; postId: string | null; messages: (Omit<Msg, "time"> & { createdAt: string })[] };
       setMessages(data.messages.map((m) => ({ id: m.id, role: m.role, text: displayText(m.text), speaker: m.speaker, imageUrl: m.imageUrl, time: hhmm(m.createdAt) })));
-      const lastBot = [...data.messages].reverse().find((m) => m.role === "bot" && m.stepId);
-      if (lastBot?.stepId) setStepId(lastBot.stepId);
+      setPostStage(data.postStage);
+      setMyPost(data.messages.find((m) => m.id === data.postId)?.imageUrl);
       setEnded(data.ended);
       setRemainingMs(data.remainingMs);
       setPhase("ready");
@@ -125,7 +127,7 @@ export function ChatRoom({ id }: { id: string }) {
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages, typing]);
+  }, [messages, typing, replying, postStage]);
 
   const reveal = useCallback(async (bubbles: Bub[]) => {
     for (let i = 0; i < bubbles.length; i++) {
@@ -141,15 +143,12 @@ export function ChatRoom({ id }: { id: string }) {
   const refreshStep = useCallback(async () => {
     const res = await fetch(`/api/s4/sessions/${id}`, { cache: "no-store" }).catch(() => null);
     if (!res?.ok) return;
-    const data = (await res.json()) as { messages: { role: string; stepId?: string }[] };
-    const lastBot = [...data.messages].reverse().find((m) => m.role === "bot" && m.stepId);
-    if (lastBot?.stepId) setStepId(lastBot.stepId);
+    const data = (await res.json()) as { postStage: PostStage; postId: string | null; messages: { id: string; imageUrl?: string }[] };
+    setPostStage(data.postStage);
+    setMyPost(data.messages.find((m) => m.id === data.postId)?.imageUrl);
   }, [id]);
 
-  const myPost = messages.findLast((m) => m.role === "candidate" && m.imageUrl)?.imageUrl;
-  const hasImage = !!myPost;
-  const studioOn = phase === "ready" && stepId === "make_post" && !hasImage && !ended && !timeUp && !studioOff;
-  const studio = useStudio(id, studioOn);
+  const making = phase === "ready" && postStage !== null && !ended && !timeUp;
 
   // Time is up: wait for any reply on its way, then show the goodbye. The server checks its own clock.
   useEffect(() => {
@@ -175,63 +174,24 @@ export function ChatRoom({ id }: { id: string }) {
     };
   }, [timeUp, replying, ended, id]);
 
-  /** "Use this one": the draft goes in as the candidate's post, the same way an upload does. */
-  const sendStudio = useCallback(async (d: { draftId: string; imageUrl: string }) => {
-    if (busy.current || ended) return;
+  /** Sends one message. Returns false when nothing was stored, so the sender can give the text and picture back. */
+  const deliver = useCallback(async (text: string, sentFile: File | null, kind?: ImageKind): Promise<boolean> => {
+    if ((!text && !sentFile) || busy.current || ended) return false;
     busy.current = true;
     setReplying(true);
-    const mine: Msg = { id: localId(), role: "candidate", text: "Made this in the studio.", time: hhmm(new Date()), imageUrl: d.imageUrl };
+    const imageUrl = sentFile ? URL.createObjectURL(sentFile) : undefined;
+    const mine: Msg = { id: localId(), role: "candidate", text, time: hhmm(new Date()), imageUrl };
     setMessages((m) => [...m, mine]);
     setTypingSpeaker("assistant");
     setTyping(true);
     const takeBack = () => setMessages((m) => m.filter((x) => x.id !== mine.id));
-    try {
-      const { ok, status, data } = await submitStudioDraft(id, d.draftId);
-      setTyping(false);
-      if (!ok || !data.bubbles) {
-        takeBack();
-        if (status === 409) setEnded(true);
-        await reveal([data.error && status !== 409 ? { text: data.error, speaker: "assistant" } : HICCUP]);
-        return;
-      }
-      if (data.hiccup) takeBack();
-      await reveal(data.bubbles);
-      if (!data.hiccup) void refreshStep();
-      if (data.ended) setEnded(true);
-    } catch {
-      takeBack();
-      setTyping(false);
-      await reveal([HICCUP]);
-    } finally {
-      busy.current = false;
-      setReplying(false);
-      setTyping(false);
-    }
-  }, [ended, id, reveal, refreshStep]);
-
-  const send = useCallback(async () => {
-    const text = draft.trim();
-    if ((!text && !file) || busy.current || ended) return;
-    busy.current = true;
-    setReplying(true);
-    const sentFile = file;
-    const mine: Msg = { id: localId(), role: "candidate", text, time: hhmm(new Date()), imageUrl: sentFile ? URL.createObjectURL(sentFile) : undefined };
-    setMessages((m) => [...m, mine]);
-    setDraft("");
-    setFile(null);
-    setTypingSpeaker("assistant");
-    setTyping(true);
-    const takeBack = () => {
-      setMessages((m) => m.filter((x) => x.id !== mine.id));
-      setDraft(text);
-      setFile(sentFile);
-    };
     try {
       let res: Response;
       if (sentFile) {
         const form = new FormData();
         form.set("text", text);
         form.set("image", sentFile);
+        if (kind) form.set("kind", kind);
         res = await fetch(`/api/s4/sessions/${id}/messages`, { method: "POST", body: form });
       } else {
         res = await fetch(`/api/s4/sessions/${id}/messages`, {
@@ -244,26 +204,39 @@ export function ChatRoom({ id }: { id: string }) {
       setTyping(false);
       if (!res.ok || !data.bubbles) {
         takeBack();
-        if (data.code === "time_up") return; // the timer shows the goodbye
+        if (data.code === "time_up") return false; // the timer shows the goodbye
         if (res.status === 409) setEnded(true);
         const msg = res.status === 415 || res.status === 413 ? data.error : res.status === 409 ? "This chat has ended, thanks!" : undefined;
         await reveal([msg ? { text: msg, speaker: "assistant" } : HICCUP]);
-        return;
+        return false;
       }
       if (data.hiccup) takeBack(); // server stored nothing: give the message back so they can resend it
       await reveal(data.bubbles);
-      if (!data.hiccup) void refreshStep();
+      if (!data.hiccup) await refreshStep();
       if (data.ended) setEnded(true);
+      return !data.hiccup;
     } catch {
       takeBack();
       setTyping(false);
       await reveal([HICCUP]);
+      return false;
     } finally {
       busy.current = false;
       setReplying(false);
       setTyping(false);
     }
-  }, [draft, file, ended, id, reveal, refreshStep]);
+  }, [ended, id, reveal, refreshStep]);
+
+  const send = useCallback(async () => {
+    const text = draft.trim();
+    const sentFile = file;
+    if ((!text && !sentFile) || busy.current) return;
+    setDraft("");
+    setFile(null);
+    if (await deliver(text, sentFile)) return;
+    setDraft(text);
+    setFile(sentFile);
+  }, [draft, file, deliver]);
 
   if (phase === "missing") {
     return (
@@ -301,13 +274,11 @@ export function ChatRoom({ id }: { id: string }) {
           })}
           {typing && <TypingDots speakerId={typingSpeaker} />}
         </div>
-        {studioOn && !typing && (
-          <StudioCard studio={studio} disabled={replying} onUse={(d) => void sendStudio(d)} onUpload={() => setStudioOff(true)} />
-        )}
-        {phase === "ready" && stepId === "make_post" && !hasImage && !ended && studioOff && (
-          <p className="mt-3 text-center">
-            <button type="button" className="text-xs text-muted underline" onClick={() => setStudioOff(false)}>Build it in the studio instead</button>
-          </p>
+        {making && (
+          // Hidden, not removed, while a reply is on its way: if it fails, what they pasted is still there.
+          <div hidden={replying || typing}>
+            {postStage === "image" ? <ImageStep onSend={deliver} /> : <PromptStep onSend={deliver} />}
+          </div>
         )}
         {phase === "loading" && <p className="py-6 text-center text-sm text-muted">Loading&hellip;</p>}
       </div>
@@ -317,10 +288,10 @@ export function ChatRoom({ id }: { id: string }) {
           Chat ended, thanks!
         </div>
       ) : (
-        <Composer value={draft} onChange={setDraft} onSend={send} disabled={replying || typing || timeUp || phase !== "ready"} file={file} onFile={setFile} />
+        <Composer value={draft} onChange={setDraft} onSend={send} disabled={replying || typing || timeUp || phase !== "ready"} file={file} onFile={setFile} maxLength={making ? MAX_PROMPT_CHARS : undefined} />
       )}
       </main>
-      <PostSide imageUrl={myPost ?? studio.current?.imageUrl} making={studioOn} over={ended} />
+      <PostSide imageUrl={myPost} making={making} over={ended} />
     </div>
   );
 }

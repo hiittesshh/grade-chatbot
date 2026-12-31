@@ -58,6 +58,8 @@ small { font-size: .78em; color: var(--ink-3); font-weight: 400; }
 .note-line { margin: -8px 0 18px; color: var(--ink-2); font-size: 14px; }
 .ok-line { background: var(--pine-soft); color: var(--pine); padding: 10px 14px; border-radius: var(--r-ctl); margin: 0 0 18px; }
 .err { background: var(--brick-soft); color: var(--brick); padding: 10px 14px; border-radius: var(--r-ctl); margin: 12px 0; }
+.auto-line { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.auto-line[hidden] { display: none; }
 .warn-line { color: var(--amber); margin: 6px 0; font-size: 14px; }
 .hint { color: var(--ink-2); font-size: 14px; margin: 6px 0 14px; max-width: 68ch; }
 .btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: var(--r-ctl);

@@ -30,6 +30,10 @@
       <p>{% if o.linkedin_required %}Without a personal LinkedIn profile, a candidate is not eligible: their social points count as 0 and they are listed last.{% else %}A missing LinkedIn scores 0 but the candidate stays eligible.{% endif %} A company page does not count.{% if not o.instagram_required %} A missing Instagram scores 0 for that part only.{% endif %}</p>
     </div>
     <div>
+      <h3>Below {{ auto_reject }}</h3>
+      <p>A candidate scoring below {{ auto_reject }} is marked Rejected automatically, once their LinkedIn has been read. It lifts if the score goes up, and HR can change it at any time: a decision made by a person is never overwritten.</p>
+    </div>
+    <div>
       <h3>Notice period</h3>
       <table class="mini">{% for label, pts in o.notice %}<tr><td>{{ label }}</td><td class="r">{{ pts|pts }}</td></tr>{% endfor %}</table>
     </div>

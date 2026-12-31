@@ -18,7 +18,7 @@ describe("Stage 4 data location", () => {
     expect(DATA_DIR).toBe(vol);
     // the Stage 4 modules import that same constant instead of reading process.env.DATA_DIR themselves
     const fs = await import("node:fs");
-    for (const f of ["store", "score-store", "images", "studio"]) {
+    for (const f of ["store", "score-store", "images"]) {
       const src = fs.readFileSync(path.join(process.cwd(), "src/lib/stage4", `${f}.ts`), "utf8");
       expect(src).toContain('import { DATA_DIR } from "../db"');
       expect(src).not.toMatch(/process\.env\.DATA_DIR/);

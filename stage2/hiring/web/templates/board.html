@@ -39,7 +39,7 @@
 
 <ol class="cards" data-cards>
 {% for x in b.cards %}
-  <li class="card{% if not x.eligible %} card-muted{% endif %}" data-key="{{ x.key }}" data-status="{{ x.status or 'review' }}" data-emailed="{{ 1 if x.email.sent else 0 }}"
+  <li class="card{% if not x.eligible %} card-muted{% endif %}" data-key="{{ x.key }}" data-status="{{ x.status or 'review' }}"{% if x.auto %} data-auto{% endif %} data-emailed="{{ 1 if x.email.sent else 0 }}"
       data-search="{{ (x.name ~ ' ' ~ x.location)|lower }}" tabindex="0" aria-label="Open {{ x.name }}">
     <div class="score{% if x.pending %} score-early{% endif %}">
       <span class="score-n">{{ x.total|score }}</span>
@@ -48,6 +48,7 @@
     <div class="card-main">
       <h2 class="name">{{ x.name }}</h2>
       <p class="meta">{% if x.location %}{{ x.location }} · {% endif %}{{ x.notice }}{% if not x.eligible %} · <span class="tag">Not eligible</span>{% endif %}</p>
+      {% if x.auto_note %}<p class="auto-line" data-auto-note>{{ x.auto_note }}</p>{% endif %}
       <p class="verdict">“{{ x.verdict }}”</p>
       {% if x.email.state %}<p class="email-line email-{{ x.email.state }}">{{ x.email.text }}</p>{% endif %}
       {% for m in x.managed %}<p class="managed">Account they manage: @{{ m.handle }}{% if m.note %}, {{ m.note }}{% endif %}</p>{% endfor %}

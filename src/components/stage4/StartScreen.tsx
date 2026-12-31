@@ -2,19 +2,12 @@
 
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { GradeMark } from "@/components/chat/GradeLogo";
 import { TIME_LIMIT_MIN } from "@/lib/stage4/time-limit";
 import goldG from "./g-gold.webp";
 import "./stage4.css";
 
 type Form = { name: string; phone: string; email: string; consent: boolean };
 type Errors = Partial<Record<keyof Form, string>>;
-
-const WHAT_NEXT = [
-  { title: "A quick chat", text: "Talk with Grade\u2019s AI teammate about your ideas. Our team reads every chat." },
-  { title: "A fun activity", text: "Partway through, turn your own idea into an Instagram post." },
-  { title: `${TIME_LIMIT_MIN} minutes`, text: "The timer starts with the chat and can\u2019t be paused, so pick a quiet moment." },
-];
 
 /** Same rules as /api/s4/sessions, checked here first so errors show at once. */
 function check(f: Form): Errors {
@@ -50,12 +43,12 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
 function Field({ id, label, error, ok, children }: { id: string; label: string; error?: string; ok: boolean; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-sm font-medium">{label}</label>
+      <label htmlFor={id} className="apply__label">{label}</label>
       <div className="relative">
         {children}
         {ok && !error && (
           <svg className="apply__tick" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
-            <circle cx="10" cy="10" r="10" fill="#f8b92e" /><path d="m5.800 10.300 2.800 2.800 5.600-5.900" stroke="#1b1b1e" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="m4 10.500 4 4 8-9" stroke="#f8b92e" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         )}
       </div>
@@ -115,29 +108,24 @@ export function StartScreen() {
 
   return (
     <main className="portal welcome">
-      <header className="welcome__bar">
-        <p className="portal__brand"><GradeMark size={28} />Grade Capital</p>
-        <p className="welcome__role">Social Presence Officer<span>Candidate assessment</span></p>
-      </header>
+      <p className="portal__brand welcome__brand">Grade Capital</p>
 
       <div className="welcome__body">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="welcome__g" src={goldG.src} width={1400} height={1400} alt="" fetchPriority="high" />
-
-      <div className="welcome__copy">
-        <h1 className="portal__title">
-          <span>Congratulations{first ? `, ${first[0].toUpperCase()}${first.slice(1)}` : ""}.</span>
-          <span>You&rsquo;ve made it to this round.</span>
-        </h1>
-        <p className="welcome__lede">Next is a short assessment for the Social Presence Officer role, in the form of a quick chat.</p>
-      </div>
+        <div className="welcome__copy">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="welcome__g" src={goldG.src} width={1400} height={1400} alt="" fetchPriority="high" />
+          <h1 className="portal__title">
+            <span>Congratulations{first ? `, ${first[0].toUpperCase()}${first.slice(1)}` : ""}.</span>
+            <span>You&rsquo;ve made it to this round.</span>
+          </h1>
+          <p className="welcome__lede">Next is a short assessment for the Social Presence Officer role: a {TIME_LIMIT_MIN}-minute chat, with a fun activity along the way.</p>
+        </div>
 
         <form onSubmit={submit} noValidate className="apply">
-          <h2 className="portal__title">Your details</h2>
-          <p className="mt-2 text-md text-[var(--on-ink-2)]">Use the same details as in your application.</p>
-          <div className="mt-6 grid gap-5">
+          <p className="apply__intro">Use the same details as in your application.</p>
+          <div className="mt-5 grid gap-4">
             <Field id="f-name" label="Full name" error={errors.name} ok={!now.name}>
-              <input id="f-name" className="apply__field" autoComplete="name" autoCapitalize="words" enterKeyHint="next" maxLength={80} placeholder="First and last name" value={f.name} onChange={(e) => set("name", e.target.value)} onBlur={() => leave("name")} {...aria("name")} />
+              <input id="f-name" className="apply__field" autoComplete="name" autoCapitalize="words" enterKeyHint="next" maxLength={80} value={f.name} onChange={(e) => set("name", e.target.value)} onBlur={() => leave("name")} {...aria("name")} />
             </Field>
             <Field id="f-phone" label="Mobile number" error={errors.phone} ok={!now.phone}>
               <span className="apply__code" aria-hidden>+91</span>
@@ -152,7 +140,7 @@ export function StartScreen() {
             </Field>
             <div>
               <Field id="f-email" label="Email" error={errors.email} ok={!now.email && !emailFix}>
-                <input id="f-email" type="email" inputMode="email" className="apply__field" autoComplete="email" enterKeyHint="go" maxLength={200} placeholder="you@example.com" value={f.email} onChange={(e) => set("email", e.target.value)} onBlur={() => leave("email")} {...aria("email")} />
+                <input id="f-email" type="email" inputMode="email" className="apply__field" autoComplete="email" enterKeyHint="go" maxLength={200} value={f.email} onChange={(e) => set("email", e.target.value)} onBlur={() => leave("email")} {...aria("email")} />
               </Field>
               {emailFix && (
                 <p className="mt-2 text-sm text-[var(--on-ink-2)]" role="status">
@@ -169,21 +157,12 @@ export function StartScreen() {
             </div>
           </div>
           {formError && <div className="mt-4"><FieldError id="f-form-err">{formError}</FieldError></div>}
-          <button type="submit" disabled={busy} className="apply__go mt-5" onMouseDown={keepStill}>
+          <button type="submit" disabled={busy} className="apply__go mt-6" onMouseDown={keepStill}>
             {busy && <span className="apply__spin" aria-hidden />}
             {busy ? "Opening your chat\u2026" : "Start the chat"}
           </button>
-          <p className="mt-3.5 text-center text-sm text-[var(--on-ink-2)]">Your {TIME_LIMIT_MIN} minutes start on the next screen.</p>
+          <p className="apply__note">The timer starts next and can&rsquo;t be paused.</p>
         </form>
-
-      <dl className="welcome__next">
-        {WHAT_NEXT.map((x) => (
-          <div key={x.title}>
-            <dt>{x.title}</dt>
-            <dd>{x.text}</dd>
-          </div>
-        ))}
-      </dl>
       </div>
     </main>
   );

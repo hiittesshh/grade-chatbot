@@ -1,8 +1,9 @@
-<div class="p" data-panel data-key="{{ p.key }}" data-status="{{ p.status or 'review' }}">
+<div class="p" data-panel data-key="{{ p.key }}" data-status="{{ p.status or 'review' }}"{% if p.auto %} data-auto{% endif %}>
   <div class="p-head">
     <div class="p-title">
       <h2 id="panel-name">{{ p.name }}</h2>
       <p class="meta">{{ labels[p.status] }}{% if p.decided_at %} since {{ p.decided_at }}{% endif %}{% if not p.eligible %} · <span class="tag">Not eligible</span>{% endif %}</p>
+      {% if p.auto_note %}<p class="auto-line" data-auto-note>{{ p.auto_note }}</p>{% endif %}
     </div>
     <div class="score score-lg{% if p.pending %} score-early{% endif %}">
       <span class="score-n">{{ p.total|score }}</span>

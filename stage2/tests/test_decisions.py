@@ -1,6 +1,7 @@
 """Decisions table (shortlisted / maybe / rejected; no status = to review) and the shortlist CSV."""
 import csv
 import io
+import json
 
 import pytest
 
@@ -25,25 +26,69 @@ def test_set_change_clear_decision(conn):
     db.set_decision(conn, k, "shortlisted")
     assert db.get_decision(conn, k)["status"] == "shortlisted"
     db.set_decision(conn, k, None)
-    assert db.get_decision(conn, k) == {"status": None, "note": None, "decided_at": None}
+    assert db.get_decision(conn, k) == {"status": None, "note": None, "decided_at": None, "auto": False}
     with pytest.raises(ValueError):
         db.set_decision(conn, k, "hired")
     with pytest.raises(Exception):                                    # the table itself refuses bad values too
-        conn.execute("INSERT INTO decisions VALUES ('x', 'hired', NULL, NULL)")
+        conn.execute("INSERT INTO decisions (candidate_key, status) VALUES ('x', 'hired')")
 
 
 def test_note_survives_status_changes(conn):
     k = "tanvi.joshi@example.com"
     db.set_note(conn, k, "  Ask about the fintech app  ")
-    assert db.get_decision(conn, k) == {"status": None, "note": "Ask about the fintech app", "decided_at": None}
+    assert db.get_decision(conn, k)["note"] == "Ask about the fintech app"
     db.set_decision(conn, k, "maybe")
     db.set_decision(conn, k, None)
     assert db.get_decision(conn, k)["note"] == "Ask about the fintech app"
 
 
+def _score(conn, key, total, flags=()):
+    r = db.load_score(conn, key)
+    r.update(total=total, flags=[{"code": c, "text": t} for c, t in flags])
+    conn.execute("UPDATE scores SET total=?, result_json=? WHERE candidate_key=?", (total, json.dumps(r), key))
+    conn.commit()
+
+
+def test_below_40_is_rejected_automatically(conn):
+    k = "meera.pillai@example.com"
+    _score(conn, k, 39.4)
+    d = db.get_decision(conn, k)
+    assert d["status"] == "rejected" and d["auto"] and db.all_decisions(conn)[k] == d
+    assert conn.execute("SELECT COUNT(*) FROM decisions WHERE candidate_key=?", (k,)).fetchone()[0] == 0   # never stored
+    db.set_note(conn, k, "Call anyway")
+    assert db.get_decision(conn, k) == {"status": "rejected", "note": "Call anyway", "decided_at": None, "auto": True}
+    _score(conn, k, 39.6)                                             # shown as 40, so not below 40
+    assert db.get_decision(conn, k)["status"] is None
+    _score(conn, k, 12, [("ai_pending", "AI has not read it yet")])   # not finished: not judged
+    assert db.get_decision(conn, k)["status"] is None
+    _score(conn, k, 12, [("linkedin_missing", "LinkedIn not checked yet: scores 0/25 for now")])   # our gap: to review
+    assert db.get_decision(conn, k)["status"] is None
+    _score(conn, k, 12, [("linkedin_missing", "No LinkedIn profile shared")])
+    assert db.get_decision(conn, k)["auto"]
+
+
+def test_hr_decision_beats_the_score_rule(conn):
+    k = "meera.pillai@example.com"
+    _score(conn, k, 20)
+    db.set_decision(conn, k, "shortlisted")
+    assert db.get_decision(conn, k)["status"] == "shortlisted" and not db.get_decision(conn, k)["auto"]
+    db.set_decision(conn, k, None)                                    # sent back to review by a person: stays there
+    assert db.get_decision(conn, k)["status"] is None
+    db.clear_to_auto(conn, k)
+    assert db.get_decision(conn, k)["auto"]
+
+
+def test_auto_note_says_when_a_profile_was_not_read(conn):
+    k = "meera.pillai@example.com"
+    _score(conn, k, 20, [("instagram_missing", "Instagram not checked yet: scores 0/20 for now")])
+    assert board.auto_note(db.get_decision(conn, k), db.load_score(conn, k)) == \
+        "Rejected automatically, score below 40. Instagram not read yet, so it may go up"
+    assert board.auto_note({"status": "rejected", "auto": False}, db.load_score(conn, k)) == ""
+
+
 def test_board_counts_and_order(conn):
     b = board.board(conn, CFG)
-    assert b["counts"] == {"all": 12, "review": 8, "shortlisted": 2, "maybe": 1, "rejected": 1}
+    assert b["counts"] == {"all": 12, "review": 5, "shortlisted": 2, "maybe": 1, "rejected": 4}
     assert board.status_counts(conn) == b["counts"]
     totals = [c["total"] for c in b["cards"] if c["eligible"]]
     assert totals == sorted(totals, reverse=True)

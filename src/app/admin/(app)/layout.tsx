@@ -39,7 +39,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       )}
       <main className="g2-wrap">
         {children}
-        <p className="g2-foot">Candidates scoring below 40 are marked rejected automatically. HR can change any decision.</p>
+        <p className="g2-foot">Candidates outside India or scoring below 40 are marked rejected automatically. HR can change any decision.</p>
       </main>
     </div>
   );

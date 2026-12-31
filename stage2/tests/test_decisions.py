@@ -6,6 +6,7 @@ import json
 import pytest
 
 from hiring import board, db
+from hiring.location import outside_india
 from tests import sample_data
 
 CFG = {"general": {"window_days": 90}}
@@ -84,6 +85,28 @@ def test_auto_note_says_when_a_profile_was_not_read(conn):
     assert board.auto_note(db.get_decision(conn, k), db.load_score(conn, k)) == \
         "Rejected automatically, score below 40. Instagram not read yet, so it may go up"
     assert board.auto_note({"status": "rejected", "auto": False}, db.load_score(conn, k)) == ""
+
+
+@pytest.mark.parametrize("place,abroad", [
+    ("Jakarta, Indonesia", True), ("LAHORE", True), ("Hyderabad, Pakistan", True), ("Dubai, U.A.E.", True),
+    ("Ho Chi Minh City, Vietnam (open to remote)", True), ("Coventry", True), ("south Africa", True),
+    ("Hyderabad", False), ("Dubai / India", False), ("Mumbai (open to Dubai)", False), ("Pune, open to relocate to London", False),
+    ("Indore", False), ("Panaji, Goa", False), ("Remote", False), ("", False), (None, False)])
+def test_outside_india(place, abroad):
+    assert outside_india(place) is abroad
+
+
+def test_outside_india_is_rejected_automatically(conn):
+    k = "meera.pillai@example.com"
+    _score(conn, k, 90, [("linkedin_missing", "LinkedIn not checked yet: scores 0/25 for now")])
+    assert db.get_decision(conn, k)["status"] is None
+    conn.execute("UPDATE candidates SET location='Bangkok, Thailand' WHERE key=?", (k,))
+    d = db.get_decision(conn, k)
+    assert d["status"] == "rejected" and d["auto"] and db.all_decisions(conn)[k] == d
+    assert next(c for c in board.board(conn, CFG)["cards"] if c["key"] == k)["auto_note"] == \
+        "Rejected automatically, outside India"
+    db.set_decision(conn, k, "shortlisted")                           # HR still has the last word
+    assert db.get_decision(conn, k)["status"] == "shortlisted"
 
 
 def test_board_counts_and_order(conn):

@@ -34,6 +34,10 @@
       <p>A candidate scoring below {{ auto_reject }} is marked Rejected automatically, once their LinkedIn has been read. It lifts if the score goes up, and HR can change it at any time: a decision made by a person is never overwritten.</p>
     </div>
     <div>
+      <h3>Outside India</h3>
+      <p>A candidate whose application gives a location outside India is marked Rejected automatically, whatever the score. A blank or unclear location is left for HR. HR can change it at any time here too.</p>
+    </div>
+    <div>
       <h3>Notice period</h3>
       <table class="mini">{% for label, pts in o.notice %}<tr><td>{{ label }}</td><td class="r">{{ pts|pts }}</td></tr>{% endfor %}</table>
     </div>

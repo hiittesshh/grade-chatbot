@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from .config import home
+from .location import outside_india
 from .models import FetchResult
 
 SCHEMA = """
@@ -218,7 +219,7 @@ def set_note(conn, key: str, note: str) -> None:
 
 
 def get_decision(conn, key: str) -> dict:
-    """-> {"status": str|None, "note": str|None, "decided_at": str|None, "auto": bool}. auto = rejected by the score rule."""
+    """-> {"status": str|None, "note": str|None, "decided_at": str|None, "auto": bool}. auto = rejected by a rule: outside India, or the score."""
     return _decisions(conn, key).get(key) or {"status": None, "note": None, "decided_at": None, "auto": False}
 
 
@@ -234,9 +235,10 @@ def _decisions(conn, key: Optional[str] = None) -> dict[str, dict]:
         out[r["candidate_key"]] = {"status": r["status"], "note": r["note"], "decided_at": r["decided_at"], "auto": False}
         if r["by_hr"] or r["status"]:
             by_hr.add(r["candidate_key"])
-    for r in conn.execute("SELECT candidate_key, total, result_json FROM scores" + where, args):
+    for r in conn.execute("SELECT s.candidate_key, s.total, s.result_json, c.location FROM scores s "
+                          "LEFT JOIN candidates c ON c.key = s.candidate_key" + where, args):
         k = r["candidate_key"]
-        if k not in by_hr and auto_rejected(r["total"], r["result_json"]):
+        if k not in by_hr and (outside_india(r["location"]) or auto_rejected(r["total"], r["result_json"])):
             out[k] = {"note": None, "decided_at": None, **out.get(k, {}), "status": "rejected", "auto": True}
     return out
 

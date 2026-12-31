@@ -1,5 +1,5 @@
 /**
- * Stage 4 conversation script: Social Presence Officer.
+ * Stage 4 conversation script: Social Media Manager.
  *
  * Each step has:
  * - summary: static description for the system prompt (no variant details).

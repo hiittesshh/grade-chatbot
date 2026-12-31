@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { TIME_LIMIT_MIN } from "@/lib/stage4/time-limit";
-import goldG from "./g-gold.webp";
+import { GradeMark } from "@/components/chat/GradeLogo";
 import "./stage4.css";
 
 type Form = { name: string; phone: string; email: string; consent: boolean };
@@ -112,13 +112,12 @@ export function StartScreen() {
 
       <div className="welcome__body">
         <div className="welcome__copy">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="welcome__g" src={goldG.src} width={1400} height={1400} alt="" fetchPriority="high" />
+          <GradeMark className="welcome__g" />
           <h1 className="portal__title">
             <span>Congratulations{first ? `, ${first[0].toUpperCase()}${first.slice(1)}` : ""}.</span>
             <span>You&rsquo;ve made it to this round.</span>
           </h1>
-          <p className="welcome__lede">Next is a short assessment for the Social Presence Officer role: a {TIME_LIMIT_MIN}-minute chat, with a fun activity along the way.</p>
+          <p className="welcome__lede">Next is a short assessment for the Social Media Manager role: a {TIME_LIMIT_MIN}-minute chat, with a fun activity along the way.</p>
         </div>
 
         <form onSubmit={submit} noValidate className="apply">

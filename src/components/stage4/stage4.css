@@ -25,7 +25,7 @@
 .welcome::before { display: none; }
 .welcome__brand { width: 100%; max-width: 27rem; margin-inline: auto; }
 .welcome__body { display: grid; gap: 2.25rem; width: 100%; max-width: 27rem; margin: 2.25rem auto 0; }
-.welcome__g { width: 6.25rem; height: auto; margin: 0 0 1rem -0.85rem; }
+.welcome__g { width: 4.25rem; height: auto; margin-bottom: 1.5rem; }
 .welcome__copy h1 { font-size: clamp(1.875rem, 1.55rem + 1.35vw, 2.75rem); line-height: 1.14; }
 .welcome__copy h1 span { display: block; overflow-wrap: anywhere; }
 .welcome__lede { margin-top: 1.1rem; max-width: 29rem; font-size: 1rem; line-height: 1.6; text-wrap: pretty; color: var(--on-ink-2); }
@@ -69,7 +69,7 @@
   .welcome__body { grid-template-columns: minmax(0, 1fr) 22rem; gap: 6rem; max-width: 66rem; margin-block: max(1.5rem, (100dvh - 38rem) / 2) 0; }
   /* One group, centred on the form. Fixed height, so nothing here moves when an error message makes the form longer. */
   .welcome__copy { display: flex; flex-direction: column; justify-content: center; align-self: start; height: 27.5rem; }
-  .welcome__g { width: 9rem; margin: 0 0 1.5rem -1.2rem; }
+  .welcome__g { width: 5.75rem; margin-bottom: 2rem; }
 }
 
 /* ---------- Chat ---------- */
@@ -87,7 +87,7 @@
   .chatroom { grid-template-columns: minmax(15rem, 1fr) minmax(0, 31rem) minmax(15rem, 1fr); }
   .chatroom__side { display: flex; flex-direction: column; min-height: 0; width: 100%; padding: 1.4rem clamp(1.5rem, 3vw, 4rem) 2rem; }
   .chatroom__side--role { position: relative; align-items: flex-end; overflow: hidden; }
-  .side__g { position: absolute; z-index: -1; width: min(27rem, 58dvh); max-width: none; right: 1rem; bottom: -9rem; filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.5)); }
+  .side__g { position: absolute; z-index: -1; width: min(20rem, 44dvh); height: auto; right: 1.5rem; bottom: -6rem; opacity: 0.12; }
   .side__in { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 20rem; }
   .chatroom__side--post > * { width: 100%; max-width: 20rem; }
   .chatroom__side h2 { margin-top: 2.75rem; font-size: 2.125rem; line-height: 1.1; }

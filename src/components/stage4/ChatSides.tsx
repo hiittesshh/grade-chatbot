@@ -1,5 +1,4 @@
 import { GradeMark } from "@/components/chat/GradeLogo";
-import goldG from "./g-gold.webp";
 import { TIME_LIMIT_MIN } from "@/lib/stage4/time-limit";
 
 const FACTS = [
@@ -13,11 +12,10 @@ const FACTS = [
 export function RoleSide() {
   return (
     <aside className="chatroom__side chatroom__side--role" aria-label="About this assessment">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="side__g" src={goldG.src} width={1400} height={1400} alt="" />
+      <GradeMark className="side__g" />
       <div className="side__in">
       <p className="portal__brand"><GradeMark size={26} />Grade Capital</p>
-      <h2 className="portal__title">Social Presence Officer</h2>
+      <h2 className="portal__title">Social Media Manager</h2>
       <p className="side__text">Runs Grade&rsquo;s Instagram and other social channels.</p>
       <dl className="facts">
         {FACTS.map((f) => (
